@@ -1,22 +1,28 @@
 WRAP(ND_NONE)
+
 // lhs = left node ID
 // rhs = right node ID
 WRAP(ND_ADD)
+
 // lhs = index in nextra 
 //     nextra[0] = children stmts count
 //     nextra[1] = yield value node ID (0 for none)
 //     nextra[2, ...] = children node IDs
 // rhs = unused
 WRAP(ND_BLOCK)
+
 // lhs = child node ID
 // rhs = unused
 WRAP(ND_CIV)
+
 // lhs = child node ID
 // rhs = unused
 WRAP(ND_EXPRSTMT)
+
 // lhs = ident token ID
 // rhs = type node ID
 WRAP(ND_FIELD)
+
 // lhs = index in nextra
 //     nextra[0] = param count
 //     nextra[1] = return type node ID
@@ -24,30 +30,54 @@ WRAP(ND_FIELD)
 //     nextra[3, ...] = param node IDs
 // rhs = ident token ID
 WRAP(ND_FNDECL)
+
+// lhs = index in nextra
+//     nextra[0] = main branch node ID
+//     nextra[1] = else branch node ID (0 for none)
+//     nextra[2] = elseif branches count
+//     nextra[3, ...] = elseif branch node IDs
+// rhs = unused
+WRAP(ND_IF)
+
+// lhs = index in nextra
+//     nextra[0] = branch kind (refer enum IfBrKind)
+//     nextra[1] = cond node ID
+//     nextra[2] = body node ID
+// rhs = unused
+WRAP(ND_IFBR)
+
 // lhs = index in srcfiles
 // rhs = path token ID
 WRAP(ND_IMPORT)
+
 // lhs = intlit token ID
 // rhs = unused
 WRAP(ND_INTLIT)
+
 // lhs = ident token ID
 // rhs = type node ID
 WRAP(ND_PARAM)
+
 // lhs = index in nextra where IDs of children are stored sequentially
 // rhs = child count
 WRAP(ND_ROOT)
+
 // lhs = strlit token ID
 // rhs = unused
 WRAP(ND_STRLIT)
+
 // lhs = index in nextra where IDs of children are stored sequentially
 // rhs = child count
 WRAP(ND_STRUCT)
+
 // lhs = left node ID
 // rhs = right node ID
 WRAP(ND_SUB)
+
 // lhs = ident token ID
 // rhs = unused
 WRAP(ND_SYM)
+
 // lhs = index in nextra
 //     nextra[0] = civ keyword token ID
 //     nextra[1] = mut/imm keyword token ID
@@ -55,5 +85,6 @@ WRAP(ND_SYM)
 //     nextra[3] = init node ID
 // rhs = ident token ID
 WRAP(ND_VARDECL)
+
 WRAP(ND_LEN)
 

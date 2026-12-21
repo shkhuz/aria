@@ -35,6 +35,8 @@ static void compilectx_init(CompileCtx* c) {
     (StrTokenMap){stri_intern(&c->interner, k, strlen(k)), v}\
 ));
     DEF(keywords,   "civ",          TK_KW_CIV);
+    DEF(keywords,   "else",         TK_KW_ELSE);
+    DEF(keywords,   "if",           TK_KW_IF);
     DEF(keywords,   "imm",          TK_KW_IMM);
     DEF(keywords,   "mut",          TK_KW_MUT);
     DEF(keywords,   "fn",           TK_KW_FN);
@@ -161,7 +163,7 @@ void compile(CompileCtx* c) {
             if (p.error) {
                 c->parsing_error = true;
                 continue;
-            } //else dbg_nodes(&p);
+            } else dbg_nodes(&p);
             nodes_count += listlen(src->nodes);
             nodes_mem += listcap(src->nodes)*sizeof(Node);
             nextra_count += listlen(src->nextra);
@@ -217,3 +219,17 @@ void compile_register_msg(CompileCtx* c, Msg msg) {
 void compile_terminate(CompileCtx* c) {
     exit(1);
 }
+
+NodeIndex last_ifbr(ParseCtx* p, NodeIndex n) {
+    NodeIndex mainbr = nex(p->src, n, 0);
+    NodeIndex elsebr = nex(p->src, n, 1);
+    NodeIndex count = nex(p->src, n, 2);
+    if (elsebr != 0) {
+        return elsebr;
+    } else if (count > 0) {
+        return nex(p->src, n, 3 + count-1);
+    } else {
+        return mainbr;
+    }
+}
+

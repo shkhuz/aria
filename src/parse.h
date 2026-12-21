@@ -1,6 +1,7 @@
 #ifndef PARSE_H
 #define PARSE_H
 
+#include "types.h"
 #include "core.h"
 
 struct CompileCtx;
@@ -16,7 +17,7 @@ typedef struct {
     // LIFO scratchpad for nextra.
     // Used to temporarily store child indices 
     // until the end of parsing of a node.
-    DefineList(sextra, int);
+    DefineList(sextra, Index);
 } ParseCtx;
 
 ParseCtx parsectx_new(

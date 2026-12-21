@@ -1,5 +1,3 @@
-imm mod = struct("../examples/v2-2.ar");
-
 imm S = struct {
     nice: nice,
     wow: wow,
@@ -12,7 +10,15 @@ fn Type(
 ) type {
     civ imm a = 1;
     civ mut b: i32 = 2;
-
+    if (true) {call;} else if (false) {dont;} else { call; }
+    if (true) nice;
+    if (get) {
+        wow;
+    } else if (get2) {
+        wow2;
+    } else if (get3) {
+        wow3;
+    } else {}
 
     civ {
     }

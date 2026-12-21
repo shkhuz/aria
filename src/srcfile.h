@@ -8,7 +8,7 @@ struct Srcfile {
     File handle;
     DefineList(tokens, Token);
     DefineList(nodes, Node);
-    DefineList(nextra, int);
+    DefineList(nextra, Index);
 };
 
 typedef struct {

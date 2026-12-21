@@ -6,6 +6,12 @@
 #include "srcfile.h"
 
 typedef enum {
+    IFBR_IF,
+    IFBR_ELSEIF,
+    IFBR_ELSE,
+} IfBrKind;
+
+typedef enum {
     #define WRAP(KIND) KIND,
     #include "nodekind.def"
     #undef WRAP

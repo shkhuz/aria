@@ -5,6 +5,7 @@
 #include "msg.h"
 #include "token.h"
 #include "node.h"
+#include "parse.h"
 
 // Context used for the whole compilation pipeline.
 // Srcfile is per file.
@@ -50,5 +51,11 @@ static inline Token* tk(Srcfile* src, TokenIndex idx) {
 static inline Node* nd(Srcfile* src, NodeIndex idx) {
     return &listget(src->nodes, idx);
 }
+
+static inline Index nex(Srcfile* src, NodeIndex idx, Index at) {
+    return listget(src->nextra, nd(src, idx)->lhs + at);
+}
+
+NodeIndex last_ifbr(ParseCtx* p, NodeIndex n);
 
 #endif

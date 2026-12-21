@@ -159,6 +159,56 @@ static void flush_sextra(ParseCtx* p, usize marker) {
     _listhdr(p->sextra)->len = marker;
 }
 
+static void check_nested_wobraces(
+    ParseCtx* p,
+    NodeIndex check,
+    NodeKind parent
+) {
+    Node* n = nd(p->src, check);
+    // TODO: add while, for, etc
+    if (n->kind == ND_IF) {
+        char* name = NULL;
+        switch (parent) {
+            case ND_IFBR: name = "`if` branch"; break;
+            default: assert(0);
+        }
+        Msg msg = msg_with_span(
+            MSG_ERROR,
+            format_string("%s cannot contain nested control flows", name),
+            n->span
+        );
+        msg_addl_thin(&msg, "this is due to `else` ambiguity");
+        msg_addl_thin(&msg, "enclose body with `{}`");
+        msg_emit(p, &msg);
+    }
+}
+
+static NodeIndex parse_ifbr(
+    ParseCtx* p, 
+    TokenIndex kw, 
+    IfBrKind brkind
+) {
+    NodeIndex cond = 0;
+    if (brkind != IFBR_ELSE) {
+        expect_lparen(p);
+        cond = parse_expr(p);
+        expect_rparen(p);
+    }
+
+    NodeIndex body = parse_expr(p);
+    check_nested_wobraces(p, body, ND_IFBR);
+    listpush(p->src->nodes, (Node){
+        ND_IFBR,
+        span_from_two(tkspan(p->src, kw), prevspan(p)),
+        listlen(p->src->nextra),
+        0
+    });  
+    listpush(p->src->nextra, (Index)brkind);
+    listpush(p->src->nextra, cond);
+    listpush(p->src->nextra, body);
+    return listlastidx(p->src->nodes);
+}
+
 static NodeIndex parse_atom_expr(ParseCtx* p) {
     if (match(p, TK_IDENT)) {
         listpush(p->src->nodes, (Node){
@@ -280,6 +330,39 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
 
             return listlastidx(p->src->nodes);
         }
+    } else if (match(p, TK_KW_IF)) {
+        NodeIndex ifbr = parse_ifbr(p, p->current-1, IFBR_IF);
+        NodeIndex elsebr = 0;
+
+        usize marker = listlen(p->sextra);
+        while (match(p, TK_KW_ELSE)) {
+            if (match(p, TK_KW_IF)) {
+                listpush(p->sextra, parse_ifbr(p, p->current-1, IFBR_ELSEIF));
+            } else {
+                elsebr = parse_ifbr(p, p->current-1, IFBR_ELSE);
+                break;
+            }
+        }
+
+        NodeIndex lastbr = ifbr;
+        if (elsebr) lastbr = elsebr;
+        else if (listlen(p->sextra)-marker > 0) 
+            lastbr = listget(p->sextra, listlen(p->sextra)-1);
+        printf("last: %d\n", lastbr);
+        listpush(p->src->nodes, (Node){
+            ND_IF,
+            span_from_two(
+                ndspan(p->src, ifbr),
+                ndspan(p->src, lastbr)
+            ),
+            listlen(p->src->nextra),
+            0
+        });
+        listpush(p->src->nextra, ifbr);
+        listpush(p->src->nextra, elsebr);
+        listpush(p->src->nextra, listlen(p->sextra)-marker);
+        flush_sextra(p, marker);
+        return listlastidx(p->src->nodes);
     } else if (current(p)->kind == TK_LBRACE) {
         return parse_block(p);
     } 
@@ -519,18 +602,18 @@ static NodeIndex parse_block(ParseCtx* p) {
             Node* pn = nd(p->src, n);
             if (pn->kind == ND_BLOCK
                 || (pn->kind == ND_CIV
-                    && listget(p->src->nodes, pn->lhs).kind == ND_BLOCK)
+                    && nd(p->src, pn->lhs)->kind == ND_BLOCK)
+                || (pn->kind == ND_IF
+                    && nd(p->src, nex(p->src, last_ifbr(p, n), 2))->kind == ND_BLOCK)
             ) {
+            } else if (current(p)->kind == TK_COLON) {
+                expect(
+                    p, 
+                    TK_SEMICOLON, 
+                    "field cannot be declared in a block"
+                );
             } else {
-                if (current(p)->kind == TK_COLON) {
-                    expect(
-                        p, 
-                        TK_SEMICOLON, 
-                        "field cannot be declared in a block"
-                    );
-                } else {
-                    expect_semicolon(p);
-                }
+                expect_semicolon(p);
             }
 
             listpush(p->src->nodes, (Node){
