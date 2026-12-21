@@ -34,7 +34,7 @@ static void compilectx_init(CompileCtx* c) {
     list,\
     (StrTokenMap){stri_intern(&c->interner, k, strlen(k)), v}\
 ));
-    DEF(keywords,   "comp",         TK_KW_COMP);
+    DEF(keywords,   "civ",          TK_KW_CIV);
     DEF(keywords,   "imm",          TK_KW_IMM);
     DEF(keywords,   "mut",          TK_KW_MUT);
     DEF(keywords,   "fn",           TK_KW_FN);
@@ -161,7 +161,7 @@ void compile(CompileCtx* c) {
             if (p.error) {
                 c->parsing_error = true;
                 continue;
-            } else dbg_nodes(&p);
+            } //else dbg_nodes(&p);
             nodes_count += listlen(src->nodes);
             nodes_mem += listcap(src->nodes)*sizeof(Node);
             nextra_count += listlen(src->nextra);

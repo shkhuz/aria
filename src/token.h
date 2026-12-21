@@ -13,7 +13,7 @@
     WRAP(TK_EQUAL)\
     WRAP(TK_IDENT)\
     WRAP(TK_INTLIT)\
-    WRAP(TK_KW_COMP)\
+    WRAP(TK_KW_CIV)\
     WRAP(TK_KW_FN)\
     WRAP(TK_KW_IMM)\
     WRAP(TK_KW_MUT)\

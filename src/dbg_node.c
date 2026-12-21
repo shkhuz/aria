@@ -80,8 +80,8 @@ static void print_node(ParseCtx* p, NodeIndex node) {
             printf(")");
         } break;
 
-        case ND_COMP: {
-            printf("(comp ");
+        case ND_CIV: {
+            printf("(civ ");
             print_node(p, n->lhs);
             printf(")");
         } break;
@@ -172,10 +172,14 @@ static void print_node(ParseCtx* p, NodeIndex node) {
         } break;
 
         case ND_VARDECL: {
-            int kw = listget(p->src->nextra, n->lhs + 0);
-            int type = listget(p->src->nextra, n->lhs + 1);
-            int init = listget(p->src->nextra, n->lhs + 2);
+            int civ =  listget(p->src->nextra, n->lhs + 0);
+            int kw =   listget(p->src->nextra, n->lhs + 1);
+            int type = listget(p->src->nextra, n->lhs + 2);
+            int init = listget(p->src->nextra, n->lhs + 3);
             printf("(vardecl ");
+            if (civ) printf("civ ");
+            print_token(p, kw);
+            printf(" ");
             print_token(p, n->rhs);
             if (type) {
                 printf(" : ");

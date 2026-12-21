@@ -16,6 +16,8 @@ static NodeIndex parse_expr(ParseCtx* p);
 #define currentspan(p) (tkspan(p->src, p->current))
 #define prev(p) (tk(p->src, p->current-1))
 #define prevspan(p) (tkspan(p->src, p->current-1))
+#define next(p) (tk(p->src, p->current+1))
+#define nextspan(p) (tkspan(p->src, p->current+1))
 
 static inline Span tkspan(Srcfile* src, TokenIndex idx) {
     return listget(src->tokens, idx).span;
@@ -182,11 +184,11 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
             0
         });
         return listlastidx(p->src->nodes);
-    } else if (match(p, TK_KW_COMP)) {
+    } else if (match(p, TK_KW_CIV)) {
         TokenIndex keyword = p->current-1;
         NodeIndex child = parse_expr(p);
         listpush(p->src->nodes, (Node){
-            ND_COMP,
+            ND_CIV,
             span_from_two(
                 tkspan(p->src, keyword), 
                 ndspan(p->src, child)
@@ -219,20 +221,27 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
                 &p->compilectx->interner, 
                 tk(p->src, path)->extra
             );
+            
             char path_wc[1024];
-            const char* this_path = p->src->handle.path;
-            const char* last_fslash = strrchr(this_path, '/');
-            int start = 0;
-            if (last_fslash) {
-                start = last_fslash - this_path + 1;
-                memcpy(path_wc, this_path, start);
+            if (data.ptr[0] == '/') {
+                memcpy(path_wc, data.ptr, data.len);
+                path_wc[data.len] = '\0';
+            } else {
+                const char* this_path = p->src->handle.path;
+                const char* last_fslash = strrchr(this_path, '/');
+                int start = 0;
+                if (last_fslash) {
+                    start = last_fslash - this_path + 1;
+                    memcpy(path_wc, this_path, start);
+                }
+                memcpy(
+                    &path_wc[start],
+                    data.ptr,
+                    data.len
+                );
+                path_wc[start + data.len] = '\0';
             }
-            memcpy(
-                &path_wc[start],
-                data.ptr,
-                data.len
-            );
-            path_wc[start + data.len] = '\0';
+
             int src = read_srcfile(
                 p->compilectx,
                 path_wc,
@@ -315,7 +324,7 @@ static NodeIndex parse_expr(ParseCtx* p) {
     return parse_binary_addsub(p);
 }
 
-static NodeIndex parse_vardecl(ParseCtx* p) {
+static NodeIndex parse_vardecl(ParseCtx* p, TokenIndex civ) {
     TokenIndex keyword = p->current-1;
     bool imm = true;
     if (tk(p->src, keyword)->kind == TK_KW_MUT) imm = false;
@@ -347,13 +356,14 @@ static NodeIndex parse_vardecl(ParseCtx* p) {
         listlen(p->src->nextra),
         ident
     });
+    listpush(p->src->nextra, civ);
     listpush(p->src->nextra, keyword);
     listpush(p->src->nextra, type);
     listpush(p->src->nextra, init);
     return listlastidx(p->src->nodes);
 }
 
-static NodeIndex parse_func(ParseCtx* p) {
+static NodeIndex parse_fndecl(ParseCtx* p) {
     TokenIndex keyword = p->current-1;
     TokenIndex ident = expect(p, TK_IDENT, "expected function name");
     TokenIndex lparen = expect_lparen(p);
@@ -414,10 +424,21 @@ static NodeIndex parse_func(ParseCtx* p) {
 }
 
 static NodeIndex parse_astnode_root(ParseCtx* p) {
-    if (match(p, TK_KW_IMM) || match(p, TK_KW_MUT)) {
-        return parse_vardecl(p);
+    if (match(p, TK_KW_CIV)) {
+        if (match(p, TK_KW_IMM) || match(p, TK_KW_MUT)) {
+            return parse_vardecl(p, p->current-2);
+        } else {
+            Msg msg = msg_with_span(
+                MSG_ERROR,
+                "expected `imm` or `mut` after `civ`",
+                currentspan(p)
+            );
+            msg_emit(p, &msg);
+        }
+    } else if (match(p, TK_KW_IMM) || match(p, TK_KW_MUT)) {
+        return parse_vardecl(p, 0);
     } else if (match(p, TK_KW_FN)) {
-        return parse_func(p); 
+        return parse_fndecl(p); 
     } else if (match(p, TK_IDENT)) {
         TokenIndex ident = p->current-1;
         if (match(p, TK_COLON)) {
@@ -466,10 +487,14 @@ static NodeIndex parse_block(ParseCtx* p) {
     while (!match(p, TK_RBRACE)) {
         check_eof(p, lbrace);
         NodeIndex child = 0;
-        if (match(p, TK_KW_IMM) || match(p, TK_KW_MUT)) {
-            child = parse_vardecl(p); 
+        if (current(p)->kind == TK_KW_CIV &&
+            (next(p)->kind == TK_KW_IMM || next(p)->kind == TK_KW_MUT)) {
+            p->current += 2;
+            child = parse_vardecl(p, p->current-2); 
+        } else if (match(p, TK_KW_IMM) || match(p, TK_KW_MUT)) {
+            child = parse_vardecl(p, 0); 
         } else if (match(p, TK_KW_FN)) {
-            child = parse_func(p);
+            child = parse_fndecl(p);
         } else if (match(p, TK_KW_YIELD)) {
             value = parse_expr(p);
             expect_semicolon(p);
@@ -488,12 +513,12 @@ static NodeIndex parse_block(ParseCtx* p) {
             // The type of AST that warrants skipping the semicolon 
             // should have a child of kind ND_BLOCK or itself be ND_BLOCK.
             // Nodes having child at the end:
-            // - ND_COMP
+            // - ND_CIV
             // - ND_IF
             // - ...
             Node* pn = nd(p->src, n);
             if (pn->kind == ND_BLOCK
-                || (pn->kind == ND_COMP 
+                || (pn->kind == ND_CIV
                     && listget(p->src->nodes, pn->lhs).kind == ND_BLOCK)
             ) {
             } else {

@@ -1,3 +1,4 @@
+WRAP(ND_NONE)
 // lhs = left node ID
 // rhs = right node ID
 WRAP(ND_ADD)
@@ -9,7 +10,7 @@ WRAP(ND_ADD)
 WRAP(ND_BLOCK)
 // lhs = child node ID
 // rhs = unused
-WRAP(ND_COMP)
+WRAP(ND_CIV)
 // lhs = child node ID
 // rhs = unused
 WRAP(ND_EXPRSTMT)
@@ -48,9 +49,10 @@ WRAP(ND_SUB)
 // rhs = unused
 WRAP(ND_SYM)
 // lhs = index in nextra
-//     nextra[0] = mut/imm keyword token ID
-//     nextra[1] = type node ID
-//     nextra[2] = init node ID
+//     nextra[0] = civ keyword token ID
+//     nextra[1] = mut/imm keyword token ID
+//     nextra[2] = type node ID
+//     nextra[3] = init node ID
 // rhs = ident token ID
 WRAP(ND_VARDECL)
 WRAP(ND_LEN)
