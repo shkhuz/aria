@@ -34,6 +34,7 @@ static void compilectx_init(CompileCtx* c) {
     list,\
     (StrTokenMap){stri_intern(&c->interner, k, strlen(k)), v}\
 ));
+    DEF(keywords,   "as",           TK_KW_AS);
     DEF(keywords,   "civ",          TK_KW_CIV);
     DEF(keywords,   "else",         TK_KW_ELSE);
     DEF(keywords,   "if",           TK_KW_IF);

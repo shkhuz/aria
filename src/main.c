@@ -22,7 +22,7 @@ int main() {
     // );
     compilectx_init_path(
         &c,
-        "examples/v2-1.ar"
+        "examples/main.ar"
     );
     compile(&c);
     // stri_print_stats(&c.interner);

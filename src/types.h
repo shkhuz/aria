@@ -7,5 +7,6 @@ typedef struct Node Node;
 typedef struct Srcfile Srcfile;
 typedef Index TokenIndex;
 typedef Index NodeIndex;
+typedef Index ExtraIndex;
 
 #endif

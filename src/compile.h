@@ -52,6 +52,10 @@ static inline Node* nd(Srcfile* src, NodeIndex idx) {
     return &listget(src->nodes, idx);
 }
 
+// returns an Index that depends what kind of object it's
+// returning (token/node/other).
+// use this function--don't index into nextra manually! 
+// it is not guaranteed that nextra is contiguous in memory.
 static inline Index nex(Srcfile* src, NodeIndex idx, Index at) {
     return listget(src->nextra, nd(src, idx)->lhs + at);
 }

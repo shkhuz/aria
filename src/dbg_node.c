@@ -36,14 +36,14 @@ static void format() {
     }
 }
 
-static void print_node(ParseCtx* p, NodeIndex node) {
-    if (node == 0) {
+static void print_node(ParseCtx* p, NodeIndex n) {
+    if (n == 0) {
         printf("nil");
         return;
     }
 
-    Node* n = nd(p->src, node);
-    switch (n->kind) {
+    Node* pn = nd(p->src, n);
+    switch (pn->kind) {
         case ND_BLOCK:
         case ND_EXPRSTMT:
         case ND_FIELD:
@@ -55,28 +55,28 @@ static void print_node(ParseCtx* p, NodeIndex node) {
         default: break;
     }
 
-    printf("([%d]", node);
-    switch (n->kind) {
+    printf("([%d]", n);
+    switch (pn->kind) {
         case ND_ADD: {
             printf("add ");
-            print_node(p, n->lhs);
+            print_node(p, pn->lhs);
             printf(", ");
-            print_node(p, n->rhs);
+            print_node(p, pn->rhs);
             printf(")");
         } break;
 
         case ND_BLOCK: {
-            int count = listget(p->src->nextra, n->lhs + 0);
-            int value = listget(p->src->nextra, n->lhs + 1);
+            Index count = nex(p->src, n, BLOCK_CHILDRENCOUNT);
+            NodeIndex yield = nex(p->src, n, BLOCK_YIELD);
 
             printf("block ");
             indent++;
-            for (int i = 0; i < count; i++) {
-                print_node(p, listget(p->src->nextra, n->lhs + 2 + i));
+            for (Index i = 0; i < count; i++) {
+                print_node(p, nex(p->src, n, BLOCK_CHILDREN+i));
             }
             format();
             printf("(yield ");
-            print_node(p, value);
+            print_node(p, yield);
             printf(")");
             indent--;
             printf(")");
@@ -84,35 +84,35 @@ static void print_node(ParseCtx* p, NodeIndex node) {
 
         case ND_CIV: {
             printf("civ ");
-            print_node(p, n->lhs);
+            print_node(p, pn->lhs);
             printf(")");
         } break;
 
         case ND_EXPRSTMT: {
             printf("exprstmt ");
-            print_node(p, n->lhs);
+            print_node(p, pn->lhs);
             printf(")");
         } break;
 
         case ND_FIELD: {
             printf("field ");
-            print_token(p, n->lhs);
+            print_token(p, pn->lhs);
             printf(" : ");
-            print_node(p, n->rhs);
+            print_node(p, pn->rhs);
             printf(")");
         } break;
 
         case ND_FNDECL: {
-            int param_count = listget(p->src->nextra, n->lhs + 0);
-            int returntype = listget(p->src->nextra, n->lhs + 1);
-            int body = listget(p->src->nextra, n->lhs + 2);
+            Index paramcount = nex(p->src, n, FNDECL_PARAMCOUNT);
+            NodeIndex returntype = nex(p->src, n, FNDECL_RETURNTYPE);
+            NodeIndex body = nex(p->src, n, FNDECL_BODY);
 
             printf("fndecl ");  
-            print_token(p, n->rhs);
+            print_token(p, pn->rhs);
             printf(" (");
-            for (int i = 0; i < param_count; i++) {
+            for (int i = 0; i < paramcount; i++) {
                 if (i != 0) printf(", ");
-                print_node(p, listget(p->src->nextra, n->lhs + 3 + i));
+                print_node(p, nex(p->src, n, FNDECL_PARAMS+i));
             }
             printf(") : ");
             print_node(p, returntype);
@@ -124,15 +124,15 @@ static void print_node(ParseCtx* p, NodeIndex node) {
         } break;
 
         case ND_IF: {
-            NodeIndex ifbr = nex(p->src, node, 0);
-            NodeIndex elsebr = nex(p->src, node, 1);
-            Index count = nex(p->src, node, 2);
+            NodeIndex mainbr = nex(p->src, n, IF_MAINBR);
+            NodeIndex elsebr = nex(p->src, n, IF_ELSEBR);
+            Index elseifcount = nex(p->src, n, IF_ELSEIFCOUNT);
             
-            printf("if last=%d", last_ifbr(p, node));
+            printf("if last=%d", last_ifbr(p, n));
             indent++;
-            print_node(p, ifbr);
-            for (Index i = 0; i < count; i++) {
-                print_node(p, nex(p->src, node, 3 + i));
+            print_node(p, mainbr);
+            for (Index i = 0; i < elseifcount; i++) {
+                print_node(p, nex(p->src, n, IF_ELSEIFS+i));
             }
             if (elsebr) print_node(p, elsebr);
             indent--;
@@ -140,9 +140,10 @@ static void print_node(ParseCtx* p, NodeIndex node) {
         } break;
 
         case ND_IFBR: {
-            IfBrKind kind = (IfBrKind)nex(p->src, node, 0);
-            NodeIndex cond = nex(p->src, node, 1);
-            NodeIndex body = nex(p->src, node, 2);
+            IfBrKind kind = (IfBrKind)nex(p->src, n, IFBR_KIND);
+            NodeIndex cond = nex(p->src, n, IFBR_COND);
+            NodeIndex capture = nex(p->src, n, IFBR_CAPTURE);
+            NodeIndex body = nex(p->src, n, IFBR_BODY);
 
             switch(kind) {
                 case IFBR_IF:     printf("ifbr "); break;
@@ -154,41 +155,46 @@ static void print_node(ParseCtx* p, NodeIndex node) {
                 print_node(p, cond);
                 printf(" ");
             }
+            if (capture) {
+                printf("capture(");
+                print_token(p, capture);
+                printf(") ");
+            }
             print_node(p, body);
             printf(")");
         } break;
 
         case ND_IMPORT: {
             printf("import ");
-            print_token(p, n->rhs);
-            printf(", idx=%d)", n->lhs);
+            print_token(p, pn->rhs);
+            printf(", idx=%d)", pn->lhs);
         } break;
 
         case ND_INTLIT: {
             printf("intlit ");
-            print_token(p, n->lhs);
+            print_token(p, pn->lhs);
             printf(")");
         } break;
 
         case ND_PARAM: {
             printf("param ");
-            print_token(p, n->lhs);
+            print_token(p, pn->lhs);
             printf(": ");
-            print_node(p, n->rhs);
+            print_node(p, pn->rhs);
             printf(")");
         } break;
 
         case ND_STRLIT: {
             printf("strlit ");
-            print_token(p, n->lhs);
+            print_token(p, pn->lhs);
             printf(")");
         } break;
 
         case ND_STRUCT: {
             printf("struct ");
             indent++;
-            for (int i = 0; i < n->rhs; i++) {
-                print_node(p, listget(p->src->nextra, n->lhs + i));
+            for (ExtraIndex i = 0; i < pn->rhs; i++) {
+                print_node(p, nex(p->src, n, i));
             }
             indent--;
             printf(")");
@@ -196,28 +202,29 @@ static void print_node(ParseCtx* p, NodeIndex node) {
 
         case ND_SUB: {
             printf("sub ");
-            print_node(p, n->lhs);
+            print_node(p, pn->lhs);
             printf(", ");
-            print_node(p, n->rhs);
+            print_node(p, pn->rhs);
             printf(")");
         } break;
 
         case ND_SYM: {
             printf("sym ");
-            print_token(p, n->lhs);
+            print_token(p, pn->lhs);
             printf(")");
         } break;
 
         case ND_VARDECL: {
-            int civ =  listget(p->src->nextra, n->lhs + 0);
-            int kw =   listget(p->src->nextra, n->lhs + 1);
-            int type = listget(p->src->nextra, n->lhs + 2);
-            int init = listget(p->src->nextra, n->lhs + 3);
+            NodeIndex civ = nex(p->src, n, VARDECL_CIV);
+            TokenIndex kw = nex(p->src, n, VARDECL_KW);
+            NodeIndex type = nex(p->src, n, VARDECL_TYPE);
+            NodeIndex init = nex(p->src, n, VARDECL_INIT);
+
             printf("vardecl ");
             if (civ) printf("civ ");
             print_token(p, kw);
             printf(" ");
-            print_token(p, n->rhs);
+            print_token(p, pn->rhs);
             if (type) {
                 printf(" : ");
                 print_node(p, type);
@@ -232,21 +239,21 @@ static void print_node(ParseCtx* p, NodeIndex node) {
 }
 
 void dbg_nodes(ParseCtx* p) {
-    for (int i = 0; i < (int)listlen(p->src->tokens); i++) {
-        printf(
-            "  at tokens[%2d] -> %s\n", 
-            i, 
-            span_tostring(tk(p->src, i)->span, p->src)
-        );
-    }
+    // for (int i = 0; i < (int)listlen(p->src->tokens); i++) {
+    //     printf(
+    //         "  at tokens[%2d] -> %s\n", 
+    //         i, 
+    //         span_tostring(tk(p->src, i)->span, p->src)
+    //     );
+    // }
 
-    for (int i = 0; i < (int)listlen(p->src->nodes); i++) {
-        Node* n = &listget(p->src->nodes, i);
-        printf("  at nodes[%2d] -> k=%s, lhs=%d, rhs=%d\n", i, nodekind_strs[n->kind], n->lhs, n->rhs);
-    }
-    for (int i = 0; i < (int)listlen(p->src->nextra); i++) {
-        printf("  at nextra[%2d] -> %d\n", i, listget(p->src->nextra, i));
-    }
+    // for (int i = 0; i < (int)listlen(p->src->nodes); i++) {
+    //     Node* n = &listget(p->src->nodes, i);
+    //     printf("  at nodes[%2d] -> k=%s, lhs=%d, rhs=%d\n", i, nodekind_strs[n->kind], n->lhs, n->rhs);
+    // }
+    // for (int i = 0; i < (int)listlen(p->src->nextra); i++) {
+    //     printf("  at nextra[%2d] -> %d\n", i, listget(p->src->nextra, i));
+    // }
 
     Node* r = &listget(p->src->nodes, 1);
     for (int i = 0; i < r->rhs; i++) {

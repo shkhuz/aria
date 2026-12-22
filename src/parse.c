@@ -174,11 +174,10 @@ static void check_nested_wobraces(
         }
         Msg msg = msg_with_span(
             MSG_ERROR,
-            format_string("%s cannot contain nested control flows", name),
+            format_string("%s cannot contain nested control flow", name),
             n->span
         );
-        msg_addl_thin(&msg, "this is due to `else` ambiguity");
-        msg_addl_thin(&msg, "enclose body with `{}`");
+        msg_addl_thin(&msg, "enclose body with `{}` to remove ambiguity");
         msg_emit(p, &msg);
     }
 }
@@ -189,10 +188,16 @@ static NodeIndex parse_ifbr(
     IfBrKind brkind
 ) {
     NodeIndex cond = 0;
+    TokenIndex capture = 0;
     if (brkind != IFBR_ELSE) {
         expect_lparen(p);
         cond = parse_expr(p);
+        if (match(p, TK_KW_AS)) {
+            capture = expect(p, TK_IDENT, "expected capture identifier");
+        }
         expect_rparen(p);
+    } else if (match(p, TK_KW_AS)) {
+        capture = expect(p, TK_IDENT, "expected capture identifier");
     }
 
     NodeIndex body = parse_expr(p);
@@ -205,6 +210,7 @@ static NodeIndex parse_ifbr(
     });  
     listpush(p->src->nextra, (Index)brkind);
     listpush(p->src->nextra, cond);
+    listpush(p->src->nextra, capture);
     listpush(p->src->nextra, body);
     return listlastidx(p->src->nodes);
 }
@@ -348,7 +354,6 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
         if (elsebr) lastbr = elsebr;
         else if (listlen(p->sextra)-marker > 0) 
             lastbr = listget(p->sextra, listlen(p->sextra)-1);
-        printf("last: %d\n", lastbr);
         listpush(p->src->nodes, (Node){
             ND_IF,
             span_from_two(
@@ -409,8 +414,6 @@ static NodeIndex parse_expr(ParseCtx* p) {
 
 static NodeIndex parse_vardecl(ParseCtx* p, TokenIndex civ) {
     TokenIndex keyword = p->current-1;
-    bool imm = true;
-    if (tk(p->src, keyword)->kind == TK_KW_MUT) imm = false;
     TokenIndex ident = expect(p, TK_IDENT, "expected variable name");
     NodeIndex type = 0;
     if (match(p, TK_COLON)) {
@@ -487,7 +490,7 @@ static NodeIndex parse_fndecl(ParseCtx* p) {
         msg_addl_fat(
             &msg, 
             "perhaps you forgot the return type?", 
-            span_only_firstchar(nd(p->src, returntype)->span)
+            span_only_firstchar(ndspan(p->src, returntype))
         );
         msg_emit(p, &msg);
     }
@@ -604,7 +607,7 @@ static NodeIndex parse_block(ParseCtx* p) {
                 || (pn->kind == ND_CIV
                     && nd(p->src, pn->lhs)->kind == ND_BLOCK)
                 || (pn->kind == ND_IF
-                    && nd(p->src, nex(p->src, last_ifbr(p, n), 2))->kind == ND_BLOCK)
+                    && nd(p->src, nex(p->src, last_ifbr(p, n), 3))->kind == ND_BLOCK)
             ) {
             } else if (current(p)->kind == TK_COLON) {
                 expect(

@@ -10,6 +10,7 @@ WRAP(ND_ADD)
 //     nextra[2, ...] = children node IDs
 // rhs = unused
 WRAP(ND_BLOCK)
+EXTRA(BLOCK_CHILDRENCOUNT, BLOCK_YIELD, BLOCK_CHILDREN)
 
 // lhs = child node ID
 // rhs = unused
@@ -30,6 +31,7 @@ WRAP(ND_FIELD)
 //     nextra[3, ...] = param node IDs
 // rhs = ident token ID
 WRAP(ND_FNDECL)
+EXTRA(FNDECL_PARAMCOUNT, FNDECL_RETURNTYPE, FNDECL_BODY, FNDECL_PARAMS)
 
 // lhs = index in nextra
 //     nextra[0] = main branch node ID
@@ -38,13 +40,16 @@ WRAP(ND_FNDECL)
 //     nextra[3, ...] = elseif branch node IDs
 // rhs = unused
 WRAP(ND_IF)
+EXTRA(IF_MAINBR, IF_ELSEBR, IF_ELSEIFCOUNT, IF_ELSEIFS)
 
 // lhs = index in nextra
 //     nextra[0] = branch kind (refer enum IfBrKind)
 //     nextra[1] = cond node ID
+//     nextra[2] = capture ident token ID (0 for none)
 //     nextra[2] = body node ID
 // rhs = unused
 WRAP(ND_IFBR)
+EXTRA(IFBR_KIND, IFBR_COND, IFBR_CAPTURE, IFBR_BODY)
 
 // lhs = index in srcfiles
 // rhs = path token ID
@@ -85,6 +90,7 @@ WRAP(ND_SYM)
 //     nextra[3] = init node ID
 // rhs = ident token ID
 WRAP(ND_VARDECL)
+EXTRA(VARDECL_CIV, VARDECL_KW, VARDECL_TYPE, VARDECL_INIT)
 
 WRAP(ND_LEN)
 

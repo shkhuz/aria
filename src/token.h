@@ -6,6 +6,7 @@
 #include "srcfile.h"
 
 #define FOREACH_TOKENKIND(WRAP)\
+    WRAP(TK_NONE)\
     WRAP(TK_COLON)\
     WRAP(TK_COMMA)\
     WRAP(TK_DT_CAST)\
@@ -13,6 +14,7 @@
     WRAP(TK_EQUAL)\
     WRAP(TK_IDENT)\
     WRAP(TK_INTLIT)\
+    WRAP(TK_KW_AS)\
     WRAP(TK_KW_CIV)\
     WRAP(TK_KW_ELSE)\
     WRAP(TK_KW_FN)\
@@ -29,7 +31,6 @@
     WRAP(TK_RPAREN)\
     WRAP(TK_SEMICOLON)\
     WRAP(TK_STRLIT)\
-    WRAP(TK_NONE)\
     WRAP(TK_LEN)
 
 typedef enum {

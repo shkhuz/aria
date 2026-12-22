@@ -13,9 +13,17 @@ typedef enum {
 
 typedef enum {
     #define WRAP(KIND) KIND,
+    #define EXTRA(...)
     #include "nodekind.def"
     #undef WRAP
+    #undef EXTRA
 } NodeKind;
+
+#define WRAP(KIND)
+#define EXTRA(...) enum { __VA_ARGS__ };
+#include "nodekind.def"
+#undef WRAP
+#undef EXTRA
 
 extern const char* nodekind_strs[];
 
