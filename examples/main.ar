@@ -21,6 +21,14 @@ fn Type(
     } else {}
     {}
 
+    while (true as t) {
+
+    } else {}
+    while (do) {
+    } else {
+        if (do) {}
+    }
+
     civ {
     }
 }

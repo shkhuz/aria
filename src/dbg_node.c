@@ -55,7 +55,7 @@ static void print_node(ParseCtx* p, NodeIndex n) {
         default: break;
     }
 
-    printf("([%d]", n);
+    printf("(%d", n);
     switch (pn->kind) {
         case ND_ADD: {
             printf("add ");
@@ -69,15 +69,18 @@ static void print_node(ParseCtx* p, NodeIndex n) {
             Index count = nex(p->src, n, BLOCK_CHILDRENCOUNT);
             NodeIndex yield = nex(p->src, n, BLOCK_YIELD);
 
-            printf("block ");
+            printf("block");
             indent++;
             for (Index i = 0; i < count; i++) {
                 print_node(p, nex(p->src, n, BLOCK_CHILDREN+i));
             }
-            format();
-            printf("(yield ");
-            print_node(p, yield);
-            printf(")");
+
+            if (yield) {
+                format();
+                printf("(yield ");
+                print_node(p, yield);
+                printf(")");
+            }
             indent--;
             printf(")");
         } break;
@@ -234,6 +237,32 @@ static void print_node(ParseCtx* p, NodeIndex n) {
                 print_node(p, init);
             }
             printf(")");
+        } break;
+
+        case ND_WHILE: {
+            NodeIndex cond = nex(p->src, n, WHILE_COND);
+            TokenIndex capture = nex(p->src, n, WHILE_CAPTURE);
+            NodeIndex mainbody = nex(p->src, n, WHILE_MAINBODY);
+            NodeIndex elsebody = nex(p->src, n, WHILE_ELSEBODY);
+
+            printf("while (");
+            print_node(p, cond);
+            printf(" ");
+            if (capture) {
+                printf("capture(");
+                print_token(p, capture);
+                printf(") ");
+            }
+
+            indent++;
+            printf("mainbody=");
+            print_node(p, mainbody);
+            if (elsebody) {
+                format();
+                printf("elsebody=");
+                print_node(p, elsebody);
+            }
+            indent--;
         } break;
     }
 }

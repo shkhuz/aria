@@ -92,5 +92,15 @@ WRAP(ND_SYM)
 WRAP(ND_VARDECL)
 EXTRA(VARDECL_CIV, VARDECL_KW, VARDECL_TYPE, VARDECL_INIT)
 
+// lhs = index in nextra
+//     nextra[0] = keyword token ID
+//     nextra[1] = cond node ID
+//     nextra[2] = capture ident token ID
+//     nextra[3] = main body node ID
+//     nextra[4] = else body node ID
+// rhs = unused
+WRAP(ND_WHILE)
+EXTRA(WHILE_KW, WHILE_COND, WHILE_CAPTURE, WHILE_MAINBODY, WHILE_ELSEBODY)
+
 WRAP(ND_LEN)
 

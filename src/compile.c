@@ -37,11 +37,12 @@ static void compilectx_init(CompileCtx* c) {
     DEF(keywords,   "as",           TK_KW_AS);
     DEF(keywords,   "civ",          TK_KW_CIV);
     DEF(keywords,   "else",         TK_KW_ELSE);
+    DEF(keywords,   "fn",           TK_KW_FN);
     DEF(keywords,   "if",           TK_KW_IF);
     DEF(keywords,   "imm",          TK_KW_IMM);
     DEF(keywords,   "mut",          TK_KW_MUT);
-    DEF(keywords,   "fn",           TK_KW_FN);
     DEF(keywords,   "struct",       TK_KW_STRUCT);
+    DEF(keywords,   "while",        TK_KW_WHILE);
     DEF(keywords,   "yield",        TK_KW_YIELD);
 
     DEF(directives, "cast",         TK_DT_CAST);

@@ -169,17 +169,22 @@ static void check_nested_wobraces(
     if (n->kind == ND_IF) {
         char* name = NULL;
         switch (parent) {
-            case ND_IFBR: name = "`if` branch"; break;
+            case ND_IFBR:  name = "`if` branch"; break;
+            case ND_WHILE: name = "`while` loop"; break;
             default: assert(0);
         }
         Msg msg = msg_with_span(
             MSG_ERROR,
-            format_string("%s cannot contain nested control flow", name),
+            format_string("%s cannot contain bare nested control flow", name),
             n->span
         );
-        msg_addl_thin(&msg, "enclose body with `{}` to remove ambiguity");
+        msg_addl_thin(&msg, "enclose with `{}` to remove ambiguity");
         msg_emit(p, &msg);
     }
+}
+
+static inline TokenIndex expect_capture_ident(ParseCtx* p) {
+    return expect(p, TK_IDENT, "expected capture identifier");
 }
 
 static NodeIndex parse_ifbr(
@@ -197,7 +202,7 @@ static NodeIndex parse_ifbr(
         }
         expect_rparen(p);
     } else if (match(p, TK_KW_AS)) {
-        capture = expect(p, TK_IDENT, "expected capture identifier");
+        capture = expect_capture_ident(p);
     }
 
     NodeIndex body = parse_expr(p);
@@ -363,10 +368,43 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
             listlen(p->src->nextra),
             0
         });
+
         listpush(p->src->nextra, ifbr);
         listpush(p->src->nextra, elsebr);
         listpush(p->src->nextra, listlen(p->sextra)-marker);
         flush_sextra(p, marker);
+        return listlastidx(p->src->nodes);
+    } else if (match(p, TK_KW_WHILE)) {
+        TokenIndex kw = p->current-1;
+        expect_lparen(p);
+        NodeIndex cond = parse_expr(p);
+        TokenIndex capture = 0;
+        if (match(p, TK_KW_AS)) {
+            capture = expect_capture_ident(p);
+        }
+        expect_rparen(p);
+        NodeIndex mainbody = parse_expr(p);
+        check_nested_wobraces(p, mainbody, ND_WHILE);
+        NodeIndex elsebody = 0;
+        if (match(p, TK_KW_ELSE)) {
+            elsebody = parse_expr(p);
+            check_nested_wobraces(p, elsebody, ND_WHILE);
+        }
+
+        listpush(p->src->nodes, (Node){
+            ND_WHILE,
+            span_from_two(
+                tkspan(p->src, kw), 
+                elsebody ? ndspan(p->src, elsebody) : ndspan(p->src, mainbody)
+            ),
+            listlen(p->src->nextra),
+            0
+        });
+        listpush(p->src->nextra, kw);
+        listpush(p->src->nextra, cond);
+        listpush(p->src->nextra, capture);
+        listpush(p->src->nextra, mainbody);
+        listpush(p->src->nextra, elsebody);
         return listlastidx(p->src->nodes);
     } else if (current(p)->kind == TK_LBRACE) {
         return parse_block(p);
@@ -603,12 +641,28 @@ static NodeIndex parse_block(ParseCtx* p) {
             // - ND_IF
             // - ...
             Node* pn = nd(p->src, n);
-            if (pn->kind == ND_BLOCK
-                || (pn->kind == ND_CIV
-                    && nd(p->src, pn->lhs)->kind == ND_BLOCK)
-                || (pn->kind == ND_IF
-                    && nd(p->src, nex(p->src, last_ifbr(p, n), 3))->kind == ND_BLOCK)
-            ) {
+            NodeIndex lastexpr = 0;
+            switch (pn->kind) {
+                case ND_BLOCK: {
+                    lastexpr = n;
+                } break;
+
+                case ND_CIV: {
+                    lastexpr = pn->lhs;
+                } break;
+
+                case ND_IF: {
+                    lastexpr = nex(p->src, last_ifbr(p, n), IFBR_BODY);
+                } break;
+
+                case ND_WHILE: {
+                    NodeIndex mainbody = nex(p->src, n, WHILE_MAINBODY);
+                    NodeIndex elsebody = nex(p->src, n, WHILE_ELSEBODY);
+                    lastexpr = elsebody ? elsebody : mainbody;
+                } break;
+            }
+
+            if (nd(p->src, lastexpr)->kind == ND_BLOCK) {
             } else if (current(p)->kind == TK_COLON) {
                 expect(
                     p, 
