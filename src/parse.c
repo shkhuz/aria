@@ -159,7 +159,7 @@ static void flush_sextra(ParseCtx* p, usize marker) {
     _listhdr(p->sextra)->len = marker;
 }
 
-static void check_nested_wobraces(
+static void check_nestedif_nobraces(
     ParseCtx* p,
     NodeIndex check,
     NodeKind parent
@@ -170,6 +170,7 @@ static void check_nested_wobraces(
         char* name = NULL;
         switch (parent) {
             case ND_IFBR:  name = "`if` branch"; break;
+            case ND_FOR:  name = "`for` loop"; break;
             case ND_WHILE: name = "`while` loop"; break;
             default: assert(0);
         }
@@ -206,12 +207,12 @@ static NodeIndex parse_ifbr(
     }
 
     NodeIndex body = parse_expr(p);
-    check_nested_wobraces(p, body, ND_IFBR);
+    check_nestedif_nobraces(p, body, ND_IFBR);
     listpush(p->src->nodes, (Node){
         ND_IFBR,
         span_from_two(tkspan(p->src, kw), prevspan(p)),
         listlen(p->src->nextra),
-        0
+        kw
     });  
     listpush(p->src->nextra, (Index)brkind);
     listpush(p->src->nextra, cond);
@@ -374,6 +375,50 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
         listpush(p->src->nextra, listlen(p->sextra)-marker);
         flush_sextra(p, marker);
         return listlastidx(p->src->nodes);
+    } else if (match(p, TK_KW_FOR)) {
+        TokenIndex kw = p->current-1;
+        expect_lparen(p);
+        NodeIndex start = parse_expr(p);
+        NodeIndex end = 0;
+        if (match(p, TK_DOTDOT)) {
+            end = parse_expr(p); 
+        }
+
+        TokenIndex loopvar = 0;
+        TokenIndex idxvar = 0;
+        TokenIndex star = 0;
+        expect(p, TK_KW_AS, "expected `as` keyword");
+        if (match(p, TK_STAR)) star = p->current-1;
+        loopvar = expect_capture_ident(p);
+        if (match(p, TK_COMMA)) idxvar = expect(p, TK_IDENT, "expected index capture identifier");
+        expect_rparen(p);
+
+        NodeIndex mainbody = parse_expr(p);
+        check_nestedif_nobraces(p, mainbody, ND_FOR);
+        NodeIndex elsebody = 0;
+        if (match(p, TK_KW_ELSE)) {
+            elsebody = parse_expr(p);
+            check_nestedif_nobraces(p, elsebody, ND_FOR);
+        }
+
+        listpush(p->src->nodes, (Node){
+            ND_FOR,
+            span_from_two(
+                tkspan(p->src, kw), 
+                elsebody ? ndspan(p->src, elsebody) : ndspan(p->src, mainbody)
+            ),
+            listlen(p->src->nextra),
+            kw
+        });
+
+        listpush(p->src->nextra, start);
+        listpush(p->src->nextra, end);
+        listpush(p->src->nextra, loopvar);
+        listpush(p->src->nextra, idxvar);
+        listpush(p->src->nextra, star);
+        listpush(p->src->nextra, mainbody);
+        listpush(p->src->nextra, elsebody);
+        return listlastidx(p->src->nodes);
     } else if (match(p, TK_KW_WHILE)) {
         TokenIndex kw = p->current-1;
         expect_lparen(p);
@@ -384,11 +429,11 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
         }
         expect_rparen(p);
         NodeIndex mainbody = parse_expr(p);
-        check_nested_wobraces(p, mainbody, ND_WHILE);
+        check_nestedif_nobraces(p, mainbody, ND_WHILE);
         NodeIndex elsebody = 0;
         if (match(p, TK_KW_ELSE)) {
             elsebody = parse_expr(p);
-            check_nested_wobraces(p, elsebody, ND_WHILE);
+            check_nestedif_nobraces(p, elsebody, ND_WHILE);
         }
 
         listpush(p->src->nodes, (Node){
@@ -398,9 +443,9 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
                 elsebody ? ndspan(p->src, elsebody) : ndspan(p->src, mainbody)
             ),
             listlen(p->src->nextra),
-            0
+            kw
         });
-        listpush(p->src->nextra, kw);
+
         listpush(p->src->nextra, cond);
         listpush(p->src->nextra, capture);
         listpush(p->src->nextra, mainbody);
@@ -653,6 +698,12 @@ static NodeIndex parse_block(ParseCtx* p) {
 
                 case ND_IF: {
                     lastexpr = nex(p->src, last_ifbr(p, n), IFBR_BODY);
+                } break;
+
+                case ND_FOR: {
+                    NodeIndex mainbody = nex(p->src, n, FOR_MAINBODY);
+                    NodeIndex elsebody = nex(p->src, n, FOR_ELSEBODY);
+                    lastexpr = elsebody ? elsebody : mainbody;
                 } break;
 
                 case ND_WHILE: {

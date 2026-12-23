@@ -190,6 +190,9 @@ void lex(LexCtx* l) {
             case '}': push_tok_adv(l, TK_RBRACE); break;
             case ')': push_tok_adv(l, TK_RPAREN); break;
             case ';': push_tok_adv(l, TK_SEMICOLON); break;
+            case '*': push_tok_adv(l, TK_STAR); break;
+
+            case '.': push_tok_adv_cond(l, '.', TK_DOTDOT, TK_DOT); break;
 
             case '\"': {
                 l->current++;

@@ -34,6 +34,18 @@ WRAP(ND_FNDECL)
 EXTRA(FNDECL_PARAMCOUNT, FNDECL_RETURNTYPE, FNDECL_BODY, FNDECL_PARAMS)
 
 // lhs = index in nextra
+//     nextra[0] = start or slice/array node ID
+//     nextra[1] = end node ID (0 for slice/array)
+//     nextra[2] = loopvar token ID
+//     nextra[3] = idxvar token ID (0 for none)
+//     nextra[4] = '*' token ID for ptr-cap (0 for none)
+//     nextra[5] = mainbody node ID
+//     nextra[6] = elsebody node ID
+// rhs = keyword token ID
+WRAP(ND_FOR)
+EXTRA(FOR_START, FOR_END, FOR_LOOPVAR, FOR_IDXVAR, FOR_STAR, FOR_MAINBODY, FOR_ELSEBODY)
+
+// lhs = index in nextra
 //     nextra[0] = main branch node ID
 //     nextra[1] = else branch node ID (0 for none)
 //     nextra[2] = elseif branches count
@@ -47,7 +59,7 @@ EXTRA(IF_MAINBR, IF_ELSEBR, IF_ELSEIFCOUNT, IF_ELSEIFS)
 //     nextra[1] = cond node ID
 //     nextra[2] = capture ident token ID (0 for none)
 //     nextra[2] = body node ID
-// rhs = unused
+// rhs = keyword token ID
 WRAP(ND_IFBR)
 EXTRA(IFBR_KIND, IFBR_COND, IFBR_CAPTURE, IFBR_BODY)
 
@@ -93,14 +105,13 @@ WRAP(ND_VARDECL)
 EXTRA(VARDECL_CIV, VARDECL_KW, VARDECL_TYPE, VARDECL_INIT)
 
 // lhs = index in nextra
-//     nextra[0] = keyword token ID
-//     nextra[1] = cond node ID
-//     nextra[2] = capture ident token ID
-//     nextra[3] = main body node ID
-//     nextra[4] = else body node ID
-// rhs = unused
+//     nextra[0] = cond node ID
+//     nextra[1] = capture ident token ID
+//     nextra[2] = main body node ID
+//     nextra[3] = else body node ID
+// rhs = keyword token ID
 WRAP(ND_WHILE)
-EXTRA(WHILE_KW, WHILE_COND, WHILE_CAPTURE, WHILE_MAINBODY, WHILE_ELSEBODY)
+EXTRA(WHILE_COND, WHILE_CAPTURE, WHILE_MAINBODY, WHILE_ELSEBODY)
 
 WRAP(ND_LEN)
 

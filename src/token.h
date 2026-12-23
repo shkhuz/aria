@@ -9,6 +9,8 @@
     WRAP(TK_NONE)\
     WRAP(TK_COLON)\
     WRAP(TK_COMMA)\
+    WRAP(TK_DOT)\
+    WRAP(TK_DOTDOT)\
     WRAP(TK_DT_CAST)\
     WRAP(TK_EOF)\
     WRAP(TK_EQUAL)\
@@ -17,6 +19,7 @@
     WRAP(TK_KW_AS)\
     WRAP(TK_KW_CIV)\
     WRAP(TK_KW_ELSE)\
+    WRAP(TK_KW_FOR)\
     WRAP(TK_KW_FN)\
     WRAP(TK_KW_IF)\
     WRAP(TK_KW_IMM)\
@@ -31,6 +34,7 @@
     WRAP(TK_RBRACE)\
     WRAP(TK_RPAREN)\
     WRAP(TK_SEMICOLON)\
+    WRAP(TK_STAR)\
     WRAP(TK_STRLIT)\
     WRAP(TK_LEN)
 

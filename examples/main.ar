@@ -1,13 +1,11 @@
 imm S = struct {
     nice: nice,
     wow: wow,
-    imm new: Mod = 0b101_11 - 2 + { imm a = 12; yield a; };
+    imm new: Mod = 0b101_11 - 2 + { imm a = 12; yield a; } + 999;
     imm new: Mod = "dss";
 };
 
-fn Type(
-    t: type, 
-) type {
+fn Type(t: type) type {
     civ imm a = 1;
     civ mut b: i32 = 2;
     if (true) {call;} else if (false) {dont;} else { call; }
@@ -42,4 +40,6 @@ fn main() void {
     }
 
     fn nice() void {}
+    
+    for (items as i,i) {} else {}
 }

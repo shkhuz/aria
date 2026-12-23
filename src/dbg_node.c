@@ -126,6 +126,40 @@ static void print_node(ParseCtx* p, NodeIndex n) {
             printf(")");
         } break;
 
+        case ND_FOR: {
+            NodeIndex start = nex(p->src, n, FOR_START);
+            NodeIndex end = nex(p->src, n, FOR_END);
+            TokenIndex loopvar = nex(p->src, n, FOR_LOOPVAR);
+            TokenIndex idxvar = nex(p->src, n, FOR_IDXVAR);
+            TokenIndex star = nex(p->src, n, FOR_STAR);
+            NodeIndex mainbody = nex(p->src, n, FOR_MAINBODY);
+            NodeIndex elsebody = nex(p->src, n, FOR_ELSEBODY);
+
+            printf("for (");
+            print_node(p, start);
+            printf(" end=");
+            print_node(p, end);
+            printf(" loopvar(");
+            if (star) printf("*");
+            print_token(p, loopvar);
+            printf(") ");
+            if (idxvar) {
+                printf("idxvar(");
+                print_token(p, idxvar);
+                printf(") ");
+            }
+
+            indent++;
+            printf("mainbody=");
+            print_node(p, mainbody);
+            if (elsebody) {
+                // format();
+                printf(" elsebody=");
+                print_node(p, elsebody);
+            }
+            indent--;
+        } break;
+
         case ND_IF: {
             NodeIndex mainbr = nex(p->src, n, IF_MAINBR);
             NodeIndex elsebr = nex(p->src, n, IF_ELSEBR);
@@ -258,8 +292,8 @@ static void print_node(ParseCtx* p, NodeIndex n) {
             printf("mainbody=");
             print_node(p, mainbody);
             if (elsebody) {
-                format();
-                printf("elsebody=");
+                // format();
+                printf(" elsebody=");
                 print_node(p, elsebody);
             }
             indent--;
@@ -276,10 +310,11 @@ void dbg_nodes(ParseCtx* p) {
     //     );
     // }
 
-    // for (int i = 0; i < (int)listlen(p->src->nodes); i++) {
-    //     Node* n = &listget(p->src->nodes, i);
-    //     printf("  at nodes[%2d] -> k=%s, lhs=%d, rhs=%d\n", i, nodekind_strs[n->kind], n->lhs, n->rhs);
-    // }
+    for (int i = 0; i < (int)listlen(p->src->nodes); i++) {
+        Node* n = &listget(p->src->nodes, i);
+        printf("  at nodes[%2d] -> k=%s, lhs=%d, rhs=%d\n", i, nodekind_strs[n->kind], n->lhs, n->rhs);
+    }
+
     // for (int i = 0; i < (int)listlen(p->src->nextra); i++) {
     //     printf("  at nextra[%2d] -> %d\n", i, listget(p->src->nextra, i));
     // }
