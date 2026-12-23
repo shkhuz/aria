@@ -148,7 +148,7 @@ void compile(CompileCtx* c) {
                 c->parsing_error = true;
                 continue;
             } 
-            // else dbg_print_tokens(src);
+            // else print_tokens(src);
             tokens_count += listlen(src->tokens);
             tokens_mem += listcap(src->tokens)*sizeof(Token);
         } else {
@@ -166,7 +166,7 @@ void compile(CompileCtx* c) {
             if (p.error) {
                 c->parsing_error = true;
                 continue;
-            } else dbg_nodes(&p);
+            } else print_nodes(&p);
             nodes_count += listlen(src->nodes);
             nodes_mem += listcap(src->nodes)*sizeof(Node);
             nextra_count += listlen(src->nextra);

@@ -711,6 +711,8 @@ static NodeIndex parse_block(ParseCtx* p) {
                     NodeIndex elsebody = nex(p->src, n, WHILE_ELSEBODY);
                     lastexpr = elsebody ? elsebody : mainbody;
                 } break;
+
+                default: break;
             }
 
             if (nd(p->src, lastexpr)->kind == ND_BLOCK) {

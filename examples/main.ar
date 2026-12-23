@@ -41,5 +41,5 @@ fn main() void {
 
     fn nice() void {}
     
-    for (items as i,i) {} else {}
+    for (items as *e, i) {} else {}
 }

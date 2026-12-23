@@ -58,7 +58,7 @@ EXTRA(IF_MAINBR, IF_ELSEBR, IF_ELSEIFCOUNT, IF_ELSEIFS)
 //     nextra[0] = branch kind (refer enum IfBrKind)
 //     nextra[1] = cond node ID
 //     nextra[2] = capture ident token ID (0 for none)
-//     nextra[2] = body node ID
+//     nextra[3] = body node ID
 // rhs = keyword token ID
 WRAP(ND_IFBR)
 EXTRA(IFBR_KIND, IFBR_COND, IFBR_CAPTURE, IFBR_BODY)
