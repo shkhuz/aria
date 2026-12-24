@@ -82,12 +82,18 @@ char* format_string(const char* fmt, ...) {
 }
 
 u32 hash_string(const char* str, usize len) {
-    u32 hash = 2166136261u;
+    u32 h = 2166136261u;
     for (usize i = 0; i < len; i++) {
-        hash ^= (u8)str[i];
-        hash *= 16777619u;
+        h ^= (u8)str[i];
+        h *= 16777619u;
     }
-    return hash;
+
+    h ^= h >> 16;
+    h *= 0x85ebca6bu;
+    h ^= h >> 13;
+    h *= 0xc2b2ae35u;
+    h ^= h >> 16;
+    return h;
 }
 
 usize get_memory_usage() {
@@ -340,129 +346,147 @@ void list_dump_chunks(const char* name, const void *list) {
 }
 
 // =============================================================================
-// STRING INTERNING
+// HASH MAP
 // =============================================================================
 
-#define STRI_INIT_MAP_CAP 16
-#define STRI_LOAD_FACTOR 0.75
-
-static void stri_clear_buckets(stri* s, usize start, usize end) {
-    u32(*buckets)() = s->buckets;
+static void map_clear_buckets(Map* m, usize start, usize end) {
     for (usize i = start; i < end; i++) {
-        listget(buckets, i) = STRI_INVALID_ID;
+        listget(m->buckets, i) = MAP_INVALID_ID;
     }
 }
 
-void stri_init(Arena* arena, stri* s) {
-    s->slices = NULL;
-    s->buckets = NULL;
-    s->nodes = NULL;
-    listinit(arena, s->slices);
-    listinit(arena, s->buckets);
-    listinit(arena, s->nodes);
+void map_init(Arena* arena, Map* m) {
+    m->buckets = NULL;
+    m->nodes = NULL;
+    listinit(arena, m->buckets);
+    listinit(arena, m->nodes);
 
-    listfit(s->buckets, STRI_INIT_MAP_CAP);
-    _listhdr(s->buckets)->len = STRI_INIT_MAP_CAP;
-    stri_clear_buckets(s, 0, STRI_INIT_MAP_CAP);
+    listfit(m->buckets, MAP_INIT_CAP);
+    _listhdr(m->buckets)->len = MAP_INIT_CAP;
+    map_clear_buckets(m, 0, MAP_INIT_CAP);
 }
 
-static void stri_resize_buckets(stri* s) {
-    usize oldcap = listlen(s->buckets);
+static void map_resize(Map* m) {
+    usize oldcap = listlen(m->buckets);
     usize newcap = oldcap * 2;
-    listfit(s->buckets, newcap);
-    _listhdr(s->buckets)->len = newcap;
-    stri_clear_buckets(s, 0, newcap);
+    listfit(m->buckets, newcap);
+    _listhdr(m->buckets)->len = newcap;
+    map_clear_buckets(m, 0, newcap);
 
-    for (usize i = 0; i < listlen(s->nodes); i++) {
-        u32 newbucket = listget(s->nodes, i).hash % newcap;
-        listget(s->nodes, i).next_nodeid = listget(s->buckets, newbucket);
-        listget(s->buckets, newbucket) = (u32)i;
+    for (usize i = 0; i < listlen(m->nodes); i++) {
+        u32 newbucket = (u32)(listget(m->nodes, i).hash & (newcap-1));
+        listget(m->nodes, i).next_nodeid = listget(m->buckets, newbucket);
+        listget(m->buckets, newbucket) = (u32)i;
     }
 }
 
-strid stri_intern(stri* s, const char* str, usize len) {
-    u32 hash = hash_string(str, len);
-    usize bucketcap = listlen(s->buckets);
-    u32 bucketid = hash % bucketcap;
-
-    u32 nodeid = listget(s->buckets, bucketid);
-    while (nodeid != STRI_INVALID_ID) {
-        strinode node = listget(s->nodes, nodeid);
-        if (node.hash == hash) {
-            strislice ent = listget(s->slices, node.id);
-            if (ent.len == len 
-                    && strncmp(ent.ptr, str, len) == 0) {
-                return node.id;
-            }
+u32 map_get(const Map* m, u32 hash, const void* key, MapEqlFn eql) {
+    u32 bucketcap = listlen(m->buckets);
+    u32 bucketid = (u32)(hash & (bucketcap-1));
+    u32 nodeid = listget(m->buckets, bucketid);
+    while (nodeid != MAP_INVALID_ID) {
+        MapNode node = listget(m->nodes, nodeid);
+        if (node.hash == hash && eql(m, key, node.id)) {
+            return node.id;
         }
         nodeid = node.next_nodeid;
     }
+    return MAP_INVALID_ID;
+}
 
-    if ((float)(listlen(s->nodes)+1) / (float)bucketcap 
-            > STRI_LOAD_FACTOR) {
-        stri_resize_buckets(s);
-        bucketcap = listlen(s->buckets);
-        bucketid = hash % bucketcap;
+void map_put(Map* m, u32 hash, u32 id) {
+    usize bucketcap = listlen(m->buckets);
+    if ((float)(listlen(m->nodes)+1) / (float)bucketcap > MAP_LOAD_FACTOR) {
+        map_resize(m);
+        bucketcap = listlen(m->buckets);
     }
 
-    strid newstrid = (strid)listlen(s->slices);
-    strislice newslice = (strislice){.ptr = str, .len = len};
-    listpush(s->slices, newslice);
-
-    strinode newnode = (strinode){
+    u32 bucketid = (u32)(hash & (bucketcap-1));
+    u32 newnodeid = (u32)listlen(m->nodes);
+    listpush(m->nodes, (MapNode){
         .hash = hash,
-        .id = newstrid,
-        .next_nodeid = listget(s->buckets, bucketid)
-    };
-    u32 newnodeid = (u32)listlen(s->nodes);
-    listpush(s->nodes, newnode);
-    listget(s->buckets, bucketid) = newnodeid;
-    return newstrid;
+        .id = id,
+        .next_nodeid = listget(m->buckets, bucketid),
+    });
+    listget(m->buckets, bucketid) = newnodeid;
 }
 
-strislice stri_lookup(const stri* s, strid id) {
-    return listget(s->slices, id);
+void map_dump(const Map* m, const char* label, MapPrintFn print_item, FILE* out) {
+    if (!out) out = stdout;
+
+    usize bucketcap = listlen(m->buckets);
+    usize nodecount = listlen(m->nodes);
+    float load = bucketcap > 0 ? (float)nodecount / (float)bucketcap : 0.0f;
+
+    usize used_buckets = 0;
+    usize max_chain = 0;
+
+    fprintf(out, "\n=== IdMap: %s (items=%zu, buckets=%zu, load=%.2f) ===\n",
+            label ? label : "unnamed", nodecount, bucketcap, load);
+
+    for (usize b = 0; b < bucketcap; b++) {
+        u32 nodeid = listget(m->buckets, b);
+        if (nodeid == MAP_INVALID_ID) {
+            fprintf(out, "  [%02zu] -> empty\n", b);
+            continue;
+        }
+
+        used_buckets++;
+        usize chain_len = 0;
+        fprintf(out, "  [%02zu]", b);
+
+        while (nodeid != MAP_INVALID_ID) {
+            MapNode node = listget(m->nodes, nodeid);
+            fprintf(out, " -> (node=%u, id=%u, hash=0x%08x", nodeid, node.id, node.hash);
+            if (print_item) {
+                fprintf(out, ": ");
+                print_item(m, node.id, out);
+            }
+            fprintf(out, ")");
+
+            chain_len++;
+            nodeid = node.next_nodeid;
+        }
+        fprintf(out, "\n");
+
+        if (chain_len > max_chain) max_chain = chain_len;
+    }
+
+    fprintf(out, "--- Summary: used_buckets=%zu/%zu, max_chain_len=%zu ---\n",
+            used_buckets, bucketcap, max_chain);
 }
 
-void stri_print_stats(const stri* s) {
-    usize total_nodes = 0;
-    usize active_buckets = 0;
-    usize collided_nodes = 0;
-    float mean_collision_ratio = 0;
-    usize max_chainlen = 0;
+// =============================================================================
+// STRING INTERNING
+// =============================================================================
 
-    total_nodes = listlen(s->nodes);
-    usize bucketcap = listlen(s->buckets);
-    for (usize i = 0; i < bucketcap; i++) {
-        uint32_t nodeid = listget(s->buckets, i);
-        if (nodeid == STRI_INVALID_ID) continue;
-        active_buckets++;
-        
-        usize chainlen = 0;
-        while (nodeid != STRI_INVALID_ID) {
-            chainlen++;
-            nodeid = listget(s->nodes, nodeid).next_nodeid;
-        }
-        
-        if (chainlen > max_chainlen) {
-            max_chainlen = chainlen;
-        }
-    }
+void stri_init(Arena* arena, stri* s) {
+    s->backing = NULL;
+    listinit(arena, s->backing);
+    map_init(arena, &s->map);
+}
 
-    if (total_nodes != 0) {
-        collided_nodes = total_nodes - active_buckets;
-        mean_collision_ratio = (float)collided_nodes / (float)total_nodes;
-    }
+static bool stri_eql(const Map* m, const void* key, u32 existingid) {
+    const stri* s = containerof(m, stri, map);
+    const slice* k = key;
+    slice ent = listget(s->backing, existingid);
+    return ent.len == k->len && memcmp(ent.ptr, k->ptr, k->len) == 0;
+}
 
-    printf("=== STRING INTERNER STATS ===\n");
-    printf("Unique Strings Saved     : %zu\n", listlen(s->slices));
-    printf("Total Nodes Registered   : %zu\n", listlen(s->nodes));
-    printf("Final Buckets Capacity   : %zu\n", listlen(s->buckets));
-    printf("Total Active Buckets     : %zu / %zu\n", active_buckets, listlen(s->buckets));
-    printf("Total Collided Nodes     : %zu\n", collided_nodes);
-    printf("Mean Collision Ratio     : %.2f%%\n", mean_collision_ratio * 100.0f);
-    printf("Max Chain Depth Length   : %zu\n", max_chainlen);
-    printf("============================\n");
+u32 stri_intern(stri* s, const char* str, usize len) {
+    slice key = { .ptr = str, .len = len };
+    u32 hash = hash_string(str, len);
+    u32 found = map_get(&s->map, hash, &key, stri_eql);
+    if (found != MAP_INVALID_ID) return found;
+    
+    u32 newid = (u32)listlen(s->backing);
+    listpush(s->backing, key);
+    map_put(&s->map, hash, newid);
+    return newid;
+}
+
+slice stri_lookup(const stri* s, u32 id) {
+    return listget(s->backing, id);
 }
 
 // =============================================================================

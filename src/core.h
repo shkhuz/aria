@@ -230,35 +230,53 @@ void* _listgrow(Arena* arena, const void* list, usize new_len, usize elem_size);
 void list_dump_chunks(const char* name, const void *list);
 
 // =============================================================================
-// STRING INTERNING
+// HASH MAP
 // =============================================================================
 
-#define STRI_INVALID_ID 0xFFFFFFFF
+#define MAP_INIT_CAP 16
+#define MAP_LOAD_FACTOR 0.75f
+#define MAP_INVALID_ID UINT32_MAX
 
-typedef u32 strid;
+#define containerof(ptr, type, member) \
+    ((type*)((char*)(ptr) - offsetof(type, member)))
+
+typedef struct {
+    u32 hash;
+    u32 id;
+    // ID of the next node in a collision chain.
+    u32 next_nodeid;
+} MapNode;
+
+typedef struct {
+    DefineList(buckets, u32);
+    DefineList(nodes, MapNode);
+} Map;
+
+typedef bool (*MapEqlFn)(const Map* m, const void* key, u32 existingid);
+typedef void (*MapPrintFn)(const Map* m, u32 id, FILE* out);
+
+void map_init(Arena* arena, Map* m);
+u32  map_get(const Map* m, u32 hash, const void* key, MapEqlFn eql);
+void map_put(Map* m, u32 hash, u32 id);
+void map_dump(const Map* m, const char* label, MapPrintFn print_item, FILE* out);
+
+// =============================================================================
+// STRING INTERNING
+// =============================================================================
 
 typedef struct {
     const char* ptr;
     usize len;
-} strislice;
+} slice;
 
 typedef struct {
-    u32 hash;
-    // Index into slices buffer.
-    strid id;
-    // ID of the next node in a collision chain.
-    u32 next_nodeid;
-} strinode;
-
-typedef struct {
-    DefineList(slices, strislice);
-    DefineList(buckets, u32);
-    DefineList(nodes, strinode);
+    Map map;
+    DefineList(backing, slice);
 } stri;
 
 void stri_init(Arena* arena, stri* s);
-strid stri_intern(stri* s, const char* str, usize len);
-strislice stri_lookup(const stri* s, strid id);
+u32 stri_intern(stri* s, const char* str, usize len);
+slice stri_lookup(const stri* s, u32 id);
 void stri_print_stats(const stri* s);
 
 // =============================================================================

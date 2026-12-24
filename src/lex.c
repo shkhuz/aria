@@ -112,7 +112,7 @@ void lex(LexCtx* l) {
                 while (isalnum(*l->current) || *l->current == '_')
                     l->current++;
 
-                strid id = stri_intern(
+                u32 id = stri_intern(
                     &l->compilectx->interner, 
                     l->start,
                     l->current - l->start
@@ -154,7 +154,7 @@ void lex(LexCtx* l) {
                 while (isalnum(*l->current) || *l->current == '_') 
                     l->current++;
 
-                strid id = stri_intern(
+                u32 id = stri_intern(
                     &l->compilectx->interner,
                     l->start + 1,
                     l->current - l->start - 1
@@ -212,7 +212,7 @@ void lex(LexCtx* l) {
 
                 const char* strstart = l->start + 1;
                 usize len = l->current - strstart;
-                strid id = stri_intern(&l->compilectx->interner, strstart, len);
+                u32 id = stri_intern(&l->compilectx->interner, strstart, len);
 
                 push_tok_adv(l, TK_STRLIT);
                 last_tok(l)->extra = id;

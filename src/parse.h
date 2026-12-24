@@ -32,7 +32,7 @@ typedef struct {
 
 ParseCtx parsectx_new(
     struct Srcfile* src,
-    struct CompileCtx* compile_ctx,
+    struct CompileCtx* compilectx,
     jmp_buf* error_handler_pos
 );
 void parse(ParseCtx* p);

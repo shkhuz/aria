@@ -2,6 +2,7 @@
 #include "lex.h"
 #include "parse.h"
 #include "dbg.h"
+#include "sema.h"
 
 // TODO: make these fixed length (static allocation)
 DefineList(keywords, StrTokenMap);
@@ -17,6 +18,12 @@ static void compilectx_init(CompileCtx* c) {
     c->parsearena = arena_create("parsearena", 4ULL << 30);
     if (!c->parsearena.base) {
         fprintf(stderr, "error: cannot allocate `parsearena`\n");
+        compile_terminate(c);
+    }
+
+    c->semaarena = arena_create("semaarena", 4ULL << 30);
+    if (!c->semaarena.base) {
+        fprintf(stderr, "error: cannot allocate `semaarena`\n");
         compile_terminate(c);
     }
 
@@ -128,6 +135,12 @@ int compilectx_init_path(CompileCtx* c, const char* path) {
     return read_srcfile(c, path, (Span){}, NULL);
 }
 
+static void stri_print_item(const Map* m, u32 id, FILE* out) {
+    const stri* s = containerof(m, stri, map);
+    slice ent = listget(s->backing, id);
+    fprintf(out, "\"%.*s\"", (int)ent.len, ent.ptr);
+}
+
 void compile(CompileCtx* c) {
     jmp_buf lex_error_handler_pos;
     jmp_buf parse_error_handler_pos;
@@ -137,6 +150,7 @@ void compile(CompileCtx* c) {
     usize nodes_count = 0, nodes_mem = 0;
     usize nextra_count = 0, nextra_mem = 0;
     usize total = 0;
+
     for (usize i = 0; i < listlen(c->srcfiles); i++) {
         Srcfile* src = listget(c->srcfiles, i);
         source_mem += src->handle.len;
@@ -167,15 +181,23 @@ void compile(CompileCtx* c) {
                 c->parsing_error = true;
                 continue;
             } else print_nodes(&p);
+
             nodes_count += listlen(src->nodes);
             nodes_mem += listcap(src->nodes)*sizeof(Node);
             nextra_count += listlen(src->nextra);
-            nextra_mem += listcap(src->nextra)*sizeof(int);
-            nextra_mem += listcap(p.sextra)*sizeof(int);
+            nextra_mem += listcap(src->nextra)*sizeof(NodeIndex);
+            nextra_mem += listcap(p.sextra)*sizeof(ExtraIndex);
         } else {
             c->parsing_error = true;
             continue;
         }
+    }
+
+    for (usize i = 0; i < listlen(c->srcfiles); i++) {
+        Srcfile* src = listget(c->srcfiles, i);
+        SemaCtx s = semactx_new(src, c);
+        sema(&s);
+        if (s.error) c->sema_error = true;
     }
 
     printf("Source: ");
@@ -196,12 +218,9 @@ void compile(CompileCtx* c) {
     printf("\nNextra (%lu): ", nextra_count);
     total += print_memory_size(nextra_mem);
 
-    printf("\nStri:\n  slices (%lu): ", listlen(c->interner.slices));
-    total += print_memory_size(listcap(c->interner.slices)*sizeof(strislice));
-    printf("\n  buckets (%lu): ", listlen(c->interner.buckets));
-    total += print_memory_size(listcap(c->interner.buckets)*sizeof(u32));
-    printf("\n  nodes (%lu): ", listlen(c->interner.nodes));
-    total += print_memory_size(listcap(c->interner.nodes)*sizeof(strinode));
+    // Add interner stats to total
+    // map_dump(&c->interner.map, "stri", stri_print_item, NULL);
+
     printf("\nTotal: %lu or ", total);
     print_memory_size(total);
 

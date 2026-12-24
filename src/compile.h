@@ -12,18 +12,20 @@
 
 typedef struct CompileCtx {
     DefineList(msgs, Msg);
+    bool parsing_error;
+    bool sema_error;
     bool print_msg_to_stderr;
     bool did_msg;
 
     DefineList(srcfiles, Srcfile*);
-    bool parsing_error;
     Arena permarena;
     Arena parsearena;
+    Arena semaarena;
     stri interner;
 } CompileCtx;
 
 typedef struct {
-    strid k;
+    u32 k;
     TokenKind v;
 } StrTokenMap;
 
@@ -44,6 +46,7 @@ void compile(CompileCtx* c);
 void compile_register_msg(CompileCtx* c, Msg msg);
 void compile_terminate(CompileCtx* c);
 
+// Common function (can be used by all files)
 static inline Token* tk(Srcfile* src, TokenIndex idx) {
     return &listget(src->tokens, idx);
 }
@@ -52,10 +55,10 @@ static inline Node* nd(Srcfile* src, NodeIndex idx) {
     return &listget(src->nodes, idx);
 }
 
-// returns an Index that depends what kind of object it's
+// Returns an Index that depends what kind of object it's
 // returning (token/node/other).
-// use this function--don't index into nextra manually! 
-// it is not guaranteed that nextra is contiguous in memory.
+// Use this function--don't index into nextra manually! 
+// It is not guaranteed that nextra is contiguous in memory.
 static inline Index nex(Srcfile* src, NodeIndex idx, Index at) {
     return listget(src->nextra, nd(src, idx)->lhs + at);
 }

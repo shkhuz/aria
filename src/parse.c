@@ -279,7 +279,7 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
                 return 0;
             }
 
-            strislice data = stri_lookup(
+            slice data = stri_lookup(
                 &p->compilectx->interner, 
                 tk(p->src, path)->extra
             );
