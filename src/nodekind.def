@@ -36,14 +36,13 @@ EXTRA(FNDECL_PARAMCOUNT, FNDECL_RETURNTYPE, FNDECL_BODY, FNDECL_PARAMS)
 // lhs = index in nextra
 //     nextra[0] = start or slice/array node ID
 //     nextra[1] = end node ID (0 for slice/array)
-//     nextra[2] = loopvar token ID
-//     nextra[3] = idxvar token ID (0 for none)
+//     nextra[2] = capture ident token ID
 //     nextra[4] = '*' token ID for ptr-cap (0 for none)
 //     nextra[5] = mainbody node ID
 //     nextra[6] = elsebody node ID
 // rhs = keyword token ID
 WRAP(ND_FOR)
-EXTRA(FOR_START, FOR_END, FOR_LOOPVAR, FOR_IDXVAR, FOR_STAR, FOR_MAINBODY, FOR_ELSEBODY)
+EXTRA(FOR_START, FOR_END, FOR_CAPTURE, FOR_STAR, FOR_MAINBODY, FOR_ELSEBODY)
 
 // lhs = index in nextra
 //     nextra[0] = main branch node ID

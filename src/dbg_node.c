@@ -130,18 +130,16 @@ static void print_node(
         case ND_FOR: {
             NodeIndex start = nex(p->src, n, FOR_START);
             NodeIndex end = nex(p->src, n, FOR_END);
-            TokenIndex loopvar = nex(p->src, n, FOR_LOOPVAR);
-            TokenIndex idxvar = nex(p->src, n, FOR_IDXVAR);
+            TokenIndex capture = nex(p->src, n, FOR_CAPTURE);
             TokenIndex star = nex(p->src, n, FOR_STAR);
             NodeIndex mainbody = nex(p->src, n, FOR_MAINBODY);
             NodeIndex elsebody = nex(p->src, n, FOR_ELSEBODY);
 
-            printf("for loopvar="); 
-            if (star) printf("*");
-            print_token(p, loopvar);
-            if (idxvar) {
-                printf(" idxvar=");
-                print_token(p, idxvar);
+            printf("for");
+            if (capture) {
+                if (star) printf("*");
+                printf(" capture="); 
+                print_token(p, capture);
             }
             printf("\n");
 

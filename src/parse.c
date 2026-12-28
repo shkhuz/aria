@@ -56,7 +56,7 @@ ParseCtx parsectx_new(
     return p;
 }
 
-static inline void msg_emit(ParseCtx* p, Msg* msg) {
+static void msg_emit(ParseCtx* p, Msg* msg) {
     _msg_emit(msg, p->compilectx);
     if (msg->kind == MSG_ERROR) {
         p->error = true;
@@ -64,23 +64,27 @@ static inline void msg_emit(ParseCtx* p, Msg* msg) {
     }
 }
 
-static inline void msg_emit_non_fatal(ParseCtx* p, Msg* msg) {
+static void msg_emit_non_fatal(ParseCtx* p, Msg* msg) {
     _msg_emit(msg, p->compilectx);
     if (msg->kind == MSG_ERROR) {
         p->error = true;
     }
 }
 
-static void goto_next_token(ParseCtx* p) {
+static inline TokenIndex goto_next_token(ParseCtx* p) {
     if (p->current < listlen(p->src->tokens)) {
-        p->current++;
+        return p->current++;
     }
+    assert(0);
+    return 0;
 }
 
-static void goto_prev_token(ParseCtx* p) {
+static inline TokenIndex goto_prev_token(ParseCtx* p) {
     if (p->current > 0) {
-        p->current--;
+        return p->current--;
     }
+    assert(0);
+    return 0;
 }
 
 static void check_eof(ParseCtx* p, TokenIndex pair) {
@@ -198,12 +202,12 @@ static NodeIndex parse_ifbr(
     if (brkind != IFBR_ELSE) {
         expect_lparen(p);
         cond = parse_expr(p);
-        if (match(p, TK_KW_AS)) {
-            capture = expect(p, TK_IDENT, "expected capture identifier");
-        }
         expect_rparen(p);
-    } else if (match(p, TK_KW_AS)) {
-        capture = expect_capture_ident(p);
+    } 
+    if (current(p)->kind == TK_IDENT && 
+        next(p)->kind == TK_COLON) {
+        capture = goto_next_token(p);
+        goto_next_token(p);
     }
 
     NodeIndex body = parse_expr(p);
@@ -383,15 +387,20 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
         if (match(p, TK_DOTDOT)) {
             end = parse_expr(p); 
         }
-
-        TokenIndex loopvar = 0;
-        TokenIndex idxvar = 0;
-        TokenIndex star = 0;
-        expect(p, TK_KW_AS, "expected `as` keyword");
-        if (match(p, TK_STAR)) star = p->current-1;
-        loopvar = expect_capture_ident(p);
-        if (match(p, TK_COMMA)) idxvar = expect(p, TK_IDENT, "expected index capture identifier");
         expect_rparen(p);
+
+        TokenIndex capture = 0;
+        TokenIndex star = 0;
+        if ((current(p)->kind == TK_IDENT &&
+             next(p)->kind == TK_COLON) ||
+            (current(p)->kind == TK_STAR &&
+             next(p)->kind == TK_IDENT &&
+             tk(p->src, p->current+2)->kind == TK_COLON)) {
+            if (current(p)->kind == TK_STAR)
+                star = goto_next_token(p);
+            capture = goto_next_token(p);
+            goto_next_token(p);
+        }
 
         NodeIndex mainbody = parse_expr(p);
         check_nestedif_nobraces(p, mainbody, ND_FOR);
@@ -413,8 +422,7 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
 
         listpush(p->src->nextra, start);
         listpush(p->src->nextra, end);
-        listpush(p->src->nextra, loopvar);
-        listpush(p->src->nextra, idxvar);
+        listpush(p->src->nextra, capture);
         listpush(p->src->nextra, star);
         listpush(p->src->nextra, mainbody);
         listpush(p->src->nextra, elsebody);
@@ -423,11 +431,15 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
         TokenIndex kw = p->current-1;
         expect_lparen(p);
         NodeIndex cond = parse_expr(p);
-        TokenIndex capture = 0;
-        if (match(p, TK_KW_AS)) {
-            capture = expect_capture_ident(p);
-        }
         expect_rparen(p);
+
+        TokenIndex capture = 0;
+        if (current(p)->kind == TK_IDENT && 
+            next(p)->kind == TK_COLON) {
+            capture = goto_next_token(p);
+            goto_next_token(p);
+        }
+
         NodeIndex mainbody = parse_expr(p);
         check_nestedif_nobraces(p, mainbody, ND_WHILE);
         NodeIndex elsebody = 0;

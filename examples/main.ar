@@ -5,11 +5,17 @@ imm S = struct {
     imm new: Mod = "dss";
 };
 
+imm S = A;
+
 fn Type(t: type) type {
     civ imm a = 1;
     civ mut b: i32 = 2;
     if (true) {call;} else if (false) {dont;} else { call; }
-    if (true as t) nice else as e {}
+    if (true) i: {
+        printf;
+    } else e: print;
+    for (items) t: print;
+
     if (get) {
         wow;
     } else if (get2) {
@@ -19,9 +25,8 @@ fn Type(t: type) type {
     } else {}
     {}
 
-    while (true as t) {
-
-    } else {}
+    civ mut b = 2;
+    while (true) i: do_thing else {}
     while (do) {
     } else {
         if (do) {}
@@ -41,5 +46,5 @@ fn main() void {
 
     fn nice() void {}
     
-    for (items as *e, i) {} else {}
+    for (items) i: {}
 }
