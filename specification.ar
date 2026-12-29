@@ -100,20 +100,20 @@ fn lookup(path: []imm u8, key: []imm u8) !?[]imm u8 {
 fn main() !void {
     imm port = lookup("cfg.txt", "host") iferr as e {
         // single-level check
-        if (e.IoErr.not_found as p) {
+        if (e.IoErr.not_found) p: {
             std.log("missing config:", p);
             return;
         }
         // two-level check
-        else if (e.IoErr as io) switch (io) {
-            .not_found s => {},
-            .timeout s => {},
+        else if (e.IoErr) io: switch (io) {
+            .not_found => s: {},
+            .timeout => s: {},
             .perm_denied => {},
         }
         // mixed check (switch on all error variants at once)
         else switch (e) {
             // full name if same-name variants in more than one error
-            .IoError.not_found s => {},
+            .IoError.not_found => n: {},
         }
         return e;
     } ifnone "localhost";

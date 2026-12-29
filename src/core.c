@@ -164,11 +164,18 @@ bool isdigitwithbase(char digit, int base) {
 Arena arena_create(const char* name, u64 reserve) {
     Arena arena = (Arena){};
     arena.name = name;
-    void* ptr = mmap(NULL, reserve, PROT_READ | PROT_WRITE,
-        MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    void* ptr = mmap(
+        NULL, 
+        reserve, 
+        PROT_NONE,
+        MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, 
+        -1, 
+        0
+    );
     if (ptr != MAP_FAILED) {
         arena.base = ptr;
         arena.capacity = reserve;
+        arena.committed = 0;
     }
     return arena;
 }
@@ -183,16 +190,28 @@ void arena_clear(Arena* arena) {
     arena->pos = 0;
 }
 
-
 void* arena_push(Arena* arena, u64 size, const char* reason) {
     u64 aligned_size = (size + 7) & ~7;
-    assert(arena->pos + aligned_size <= arena->capacity && "Arena out of memory!");
-    // printf("\n[I] arena_push(%s, ", arena->name);
-    // print_memory_size(aligned_size);
-    // printf(", %s) = ", reason ? reason : "");
+    u64 next_pos = arena->pos + aligned_size;
+    assert(next_pos <= arena->capacity && "Arena out of memory!");
+
+    if (next_pos > arena->committed) {
+        // commit granularity
+        u64 commit_gran = 64*1024;
+        u64 new_committed = (next_pos+commit_gran-1) & ~(commit_gran-1);
+        if (new_committed > arena->capacity) new_committed = arena->capacity;
+
+        int res = mprotect(
+            arena->base + arena->committed,
+            new_committed - arena->committed,
+            PROT_READ | PROT_WRITE
+        );
+        assert(res == 0 && "mprotect commit failed");
+        arena->committed = new_committed;
+    }
+
     void* ptr = arena->base + arena->pos;
     arena->pos += aligned_size;
-    // print_memory_size(arena->pos);
     return ptr;
 }
 
@@ -1031,7 +1050,7 @@ void* tracked_malloc(
 ) {
     usize total_size = size + sizeof(usize);
     void* raw_ptr = malloc(total_size);
-    printf("malloc(%lu) at %s,%d\n", size, file, line);
+    // printf("malloc(%lu) at %s,%d\n", size, file, line);
     
     if (!raw_ptr) {
         fprintf(stderr, "[MEM ERROR] Out of memory at %s:%d\n", file, line);

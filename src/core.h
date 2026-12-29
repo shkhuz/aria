@@ -127,6 +127,7 @@ typedef struct {
     char* base;
     usize capacity;
     usize pos;
+    usize committed;
 } Arena;
 
 Arena arena_create(const char* name, u64 reserve);
@@ -217,7 +218,12 @@ typedef struct {
     (listget((p), _listhdr((p))->len) = __VA_ARGS__), \
     _listhdr((p))->len++)
 
-#define listpop(p) (listlen((p)) > 0 ? listget((p), --_listhdr((p))->len) : (__typeof__(listget((p), 0))){0})
+#define listpop(p) ({ \
+    listhdr* _h = _listhdr((p)); \
+    assert(_h->len > 0 && "listpop on empty list"); \
+    usize _i = --_h->len; \
+    listget((p), _i); \
+})
 #define listclear(p) ((p) ? _listhdr((p))->len = 0 : 0)
 
 #define listloop(p, c) for (usize c = 0; c < listlen(p); c++)

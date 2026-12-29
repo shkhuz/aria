@@ -19,7 +19,7 @@ typedef enum {
 
 typedef struct {
     u32 nameid;
-    NodeIndex decl;
+    TokenIndex decl;
     bool is_local;
 } Sym;
 

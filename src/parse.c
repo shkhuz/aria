@@ -508,7 +508,7 @@ static NodeIndex parse_expr(ParseCtx* p) {
 }
 
 static NodeIndex parse_vardecl(ParseCtx* p, TokenIndex civ) {
-    TokenIndex keyword = p->current-1;
+    TokenIndex kw = p->current-1;
     TokenIndex ident = expect(p, TK_IDENT, "expected variable name");
     NodeIndex type = 0;
     if (match(p, TK_COLON)) {
@@ -531,14 +531,14 @@ static NodeIndex parse_vardecl(ParseCtx* p, TokenIndex civ) {
     listpush(p->src->nodes, (Node){
         ND_VARDECL,
         span_from_two(
-            tkspan(p->src, keyword), 
+            tkspan(p->src, civ ? civ : kw), 
             ndspan(p->src, init == 0 ? type : init)
         ),
         listlen(p->src->nextra),
         ident
     });
     listpush(p->src->nextra, civ);
-    listpush(p->src->nextra, keyword);
+    listpush(p->src->nextra, kw);
     listpush(p->src->nextra, type);
     listpush(p->src->nextra, init);
     return listlastidx(p->src->nodes);

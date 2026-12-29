@@ -44,7 +44,7 @@ fn main() void {
         new;
     }
 
-    fn nice() void {}
+    fn cool() void {}
     
     for (items) i: {}
 }

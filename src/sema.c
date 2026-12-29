@@ -8,6 +8,8 @@
 #define msg_with_span(kind, msg, span) _msg_with_span(kind, msg, span, s->src)
 #define msg_addl_fat(m, msg, span) _msg_addl_fat(m, msg, span, s->src)
 
+void sema_node(SemaCtx* s, NodeIndex n);
+
 static void msg_emit(SemaCtx* s, Msg* msg) {
     _msg_emit(msg, s->compilectx);
     if (msg->kind == MSG_ERROR) {
@@ -23,7 +25,8 @@ static void push_scope(SemaCtx* s, ScopeKind kind) {
 }
 
 static void pop_scope(SemaCtx* s) {
-    usize len = listpop(s->scopes).symstart;
+    Scope scope = listpop(s->scopes);
+    usize len = scope.symstart;
     _listhdr(s->syms)->len = len;
 }
 
@@ -48,12 +51,12 @@ static bool push_sym(SemaCtx* s, Sym sym) {
             Msg msg = msg_with_span(
                 MSG_ERROR,
                 format_string("redeclaration of `%.*s`", name.len, name.ptr),
-                nd(s->src, sym.decl)->span
+                tk(s->src, sym.decl)->span
             );
             msg_addl_fat(
                 &msg,
                 "previous declaration here",
-                nd(s->src, listget(s->syms, i).decl)->span
+                tk(s->src, listget(s->syms, i).decl)->span
             );
             msg_emit(s, &msg);
             return false;
@@ -83,20 +86,51 @@ static Sym* lookup_sym(SemaCtx* s, u32 nameid) {
     return NULL;
 }
 
+void sema_block_stmts(SemaCtx* s, NodeIndex block) {
+    Index count = nex(s->src, block, BLOCK_CHILDRENCOUNT);
+    NodeIndex yield = nex(s->src, block, BLOCK_YIELD);
+
+    for (ExtraIndex i = 0; i < count; i++) {
+        sema_node(s, nex(s->src, block, BLOCK_CHILDREN+i));
+    }
+}
+
+void sema_node(SemaCtx* s, NodeIndex n) {
+    Node* node = nd(s->src, n);
+
+    switch (node->kind) {
+        case ND_BLOCK: {
+            push_scope(s, SCOPE_BLK);
+            sema_block_stmts(s, n);
+            pop_scope(s);
+        } break;
+
+        case ND_FNDECL: {
+            push_sym(s, (Sym) {
+                .nameid = tk(s->src, node->rhs)->extra,
+                .decl = node->rhs,
+                .is_local = false
+            });
+            push_scope(s, SCOPE_FN);
+            NodeIndex body = nex(s->src, n, FNDECL_BODY);
+            sema_block_stmts(s, body);
+            pop_scope(s);
+        } break;
+
+        case ND_VARDECL: {
+            push_sym(s, (Sym){
+                .nameid = tk(s->src, node->rhs)->extra,
+                .decl = node->rhs,
+                .is_local = false
+            });
+        } break;
+    }
+}
+
 void sema(SemaCtx* s) {
     Node* r = nd(s->src, 1);
     for (int i = 0; i < r->rhs; i++) {
         NodeIndex n = nex(s->src, 1, i);
-        Node* node = nd(s->src, n);
-        switch (node->kind) {
-            case ND_VARDECL: {
-                Sym sym = (Sym){
-                    .nameid = tk(s->src, node->rhs)->extra,
-                    .decl = n,
-                    .is_local = false
-                };
-                push_sym(s, sym);
-            } break;
-        }
+        sema_node(s, n);
     }
 }
