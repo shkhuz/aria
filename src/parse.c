@@ -674,8 +674,6 @@ static NodeIndex parse_block(ParseCtx* p) {
             child = parse_vardecl(p, p->current-2); 
         } else if (match(p, TK_KW_IMM) || match(p, TK_KW_MUT)) {
             child = parse_vardecl(p, 0); 
-        } else if (match(p, TK_KW_FN)) {
-            child = parse_fndecl(p);
         } else if (match(p, TK_KW_YIELD)) {
             value = parse_expr(p);
             expect_semicolon(p);
@@ -689,6 +687,13 @@ static NodeIndex parse_block(ParseCtx* p) {
                 msg_emit(p, &msg);
             }
             break;
+        } else if (match(p, TK_KW_FN)) {
+            Msg msg = msg_with_span(
+                MSG_ERROR,
+                "nested functions are prohibited",
+                prev(p)->span
+            );
+            msg_emit(p, &msg);
         } else {
             NodeIndex n = parse_expr(p);
             // The type of AST that warrants skipping the semicolon 
