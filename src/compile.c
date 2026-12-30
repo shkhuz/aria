@@ -186,7 +186,7 @@ void compile(CompileCtx* c) {
             nodes_mem += listcap(src->nodes)*sizeof(Node);
             nextra_count += listlen(src->nextra);
             nextra_mem += listcap(src->nextra)*sizeof(NodeIndex);
-            nextra_mem += listcap(p.sextra)*sizeof(ExtraIndex);
+            nextra_mem += listcap(p.sextra)*sizeof(NextraIndex);
         } else {
             c->parsing_error = true;
             continue;

@@ -72,7 +72,7 @@ static void print_node(
             NodeIndex yield = nex(p->src, n, BLOCK_YIELD);
 
             printf("block count=%d\n", count);
-            for (ExtraIndex i = 0; i < count; i++) {
+            for (NextraIndex i = 0; i < count; i++) {
                 bool ischildlast = (i+1 == count) && !yield;
                 print_node(
                     p, 
@@ -113,7 +113,7 @@ static void print_node(
             print_token(p, pn->rhs);
             printf("\n");
 
-            for (ExtraIndex i = 0; i < paramcount; i++) {
+            for (NextraIndex i = 0; i < paramcount; i++) {
                 print_node(
                     p, 
                     nex(p->src, n, FNDECL_PARAMS+i), 
@@ -226,7 +226,7 @@ static void print_node(
 
         case ND_STRUCT: {
             printf("struct count=%d\n", pn->rhs);
-            for (ExtraIndex i = 0; i < pn->rhs; i++) {
+            for (NextraIndex i = 0; i < pn->rhs; i++) {
                 print_node(
                     p,
                     nex(p->src, n, i),

@@ -59,7 +59,7 @@ static inline Node* nd(Srcfile* src, NodeIndex idx) {
 // returning (token/node/other).
 // Use this function--don't index into nextra manually! 
 // It is not guaranteed that nextra is contiguous in memory.
-static inline Index nex(Srcfile* src, NodeIndex idx, ExtraIndex at) {
+static inline Index nex(Srcfile* src, NodeIndex idx, NextraIndex at) {
     return listget(src->nextra, nd(src, idx)->lhs + at);
 }
 

@@ -1,0 +1,80 @@
+#include "ip.h"
+
+static inline u32 hashinit() { return 2166136261u; }
+static inline u32 hashu32(u32 h, u32 v) {
+    h ^= v;
+    return h * 16777619u;
+}
+
+void ip_init(Arena* arena, Ip* ip) {
+    map_init(arena, &ip->map);
+    listinit(arena, ip->items);
+    listinit(arena, ip->extra);
+
+    // Reserve 0 for IP_NONE
+    listpush(ip->items, (IpItem){0});
+}
+
+static bool key_eql(const Map* m, const void* key, u32 existingid) {
+    const Ip* ip = containerof(m, Ip, map);
+    const IpKey* k = key;
+    IpItem ent = listget(ip->items, existingid);
+    u32 d = ent.data;
+    if (k->tag != ent.tag) return false;
+
+    switch (k->tag) {
+        case IP_TAG_NONE: return true;
+        case IP_TAG_TYPE_SIMPLE: return k->type_simple == (TypeSimple)d; 
+        case IP_TAG_TYPE_FN: {
+            if (k->type_fn.returntype != listget(ip->extra, d + 0)) return false;
+            u32 len = k->type_fn.params_count;
+            if (len != listget(ip->extra, d + 1)) return false;
+            return memcmp(k->type_fn.params, &listget(ip->extra, d + 2), len*sizeof(IpIndex)) == 0;
+        } break;
+    }
+}
+
+static u32 hash_key(Ip* ip, const IpKey* key) {
+    u32 h = hashu32(hashinit(), (u32)key->tag);
+    switch (key->tag) {
+        case IP_TAG_NONE: {} break;
+        case IP_TAG_TYPE_SIMPLE: {
+            h = hashu32(h, (u32)key->type_simple); 
+        } break;
+        case IP_TAG_TYPE_FN: {
+            h = hashu32(h, key->type_fn.returntype);
+            h = hashu32(h, key->type_fn.params_count);
+            for (u32 i = 0; i < key->type_fn.params_count; i++) {
+                h = hashu32(h, key->type_fn.params[i]);
+            }
+        } break;
+    }
+    return h;
+}
+
+IpIndex ip_intern(Ip* ip, const IpKey* key) {
+    u32 hash = hash_key(ip, key);
+    u32 found = map_get(&ip->map, hash, key, key_eql);
+    if (found != MAP_INVALID_ID) return found;
+    
+    u32 data = 0;
+    switch (key->tag) {
+        case IP_TAG_NONE: return IP_NONE;
+        case IP_TAG_TYPE_SIMPLE: {
+            data = key->type_simple; 
+        } break;
+        case IP_TAG_TYPE_FN: {
+            data = listlen(ip->extra);
+            listpush(ip->extra, key->type_fn.returntype);
+            listpush(ip->extra, key->type_fn.params_count);
+            for (u32 i = 0; i < key->type_fn.params_count; i++) {
+                listpush(ip->extra, key->type_fn.params[i]); 
+            }
+        } break;
+    }
+
+    u32 newid = listlen(ip->items);
+    listpush(ip->items, (IpItem){ .tag = key->tag, .data = data });
+    map_put(&ip->map, hash, newid);
+    return newid;
+}

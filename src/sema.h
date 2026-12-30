@@ -3,38 +3,53 @@
 
 #include "types.h"
 #include "core.h"
+#include "ip.h"
 
 struct CompileCtx;
 struct Srcfile;
 struct Token;
 
-typedef enum {
-    // block scope
-    SCOPE_BLK,
-    // function scope
-    SCOPE_FN,
-    // container scope
-    SCOPE_CONT,
-} ScopeKind;
-
 typedef struct {
     u32 nameid;
     TokenIndex decl;
-    bool is_local;
 } Sym;
 
 typedef struct {
     usize symstart;
-    ScopeKind kind;
 } Scope;
+
+typedef enum {
+    DECL_UNRESOLVED,
+    DECL_RESOLVING,
+    DECL_RESOLVED
+} DeclState;
+
+typedef struct {
+    u32 nameid;
+    NodeIndex node;
+    u32 ownerns;
+    DeclState state;
+    IpIndex spindex;
+} Decl;
+
+typedef struct {
+    u32 parent;
+    u32 declstart;
+    u32 decllen;
+} Namespace;
 
 typedef struct {
     struct Srcfile* src;
     struct CompileCtx* compilectx;
     bool error;
 
+    Ip ip;
+    DefineList(namespaces, Namespace);
+    DefineList(decls, Decl);
     DefineList(syms, Sym);
     DefineList(scopes, Scope);
+    DefineList(worklist, u32);
+    u32 currentns;
 } SemaCtx;
 
 SemaCtx semactx_new(

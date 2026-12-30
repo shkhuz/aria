@@ -1,12 +1,16 @@
 #ifndef TYPES_H
 #define TYPES_H
 
-typedef int Index;
+#include "core.h"
+
+typedef u32 Index;
 typedef struct Token Token;
 typedef struct Node Node;
 typedef struct Srcfile Srcfile;
 typedef Index TokenIndex;
 typedef Index NodeIndex;
-typedef Index ExtraIndex;
+typedef Index NextraIndex;
+typedef Index IpIndex;
+typedef Index IrRef;
 
 #endif
