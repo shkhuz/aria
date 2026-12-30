@@ -30,7 +30,7 @@ extern const char* nodekind_strs[];
 struct Node {
     NodeKind kind;
     Span span;
-    int lhs, rhs;
+    u32 lhs, rhs;
 };
 
 #endif

@@ -552,6 +552,8 @@ static NodeIndex parse_fndecl(ParseCtx* p) {
     usize marker = listlen(p->sextra);
     while (!match(p, TK_RPAREN)) {
         check_eof(p, lparen);
+        TokenIndex civ = 0;
+        if (match(p, TK_KW_CIV)) civ = p->current-1;
         TokenIndex pident = expect(
             p, 
             TK_IDENT, 
@@ -565,9 +567,12 @@ static NodeIndex parse_fndecl(ParseCtx* p) {
                 tkspan(p->src, pident), 
                 ndspan(p->src, ptype)
             ),
+            listlen(p->src->nextra),
             pident,
-            ptype,
         });
+        listpush(p->src->nextra, civ);
+        listpush(p->src->nextra, ptype);
+
         listpush(p->sextra, listlastidx(p->src->nodes));
         if (current(p)->kind != TK_RPAREN) {
             expect_comma(p);

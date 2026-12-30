@@ -193,12 +193,9 @@ void compile(CompileCtx* c) {
         }
     }
 
-    for (usize i = 0; i < listlen(c->srcfiles); i++) {
-        Srcfile* src = listget(c->srcfiles, i);
-        SemaCtx s = semactx_new(src, c);
-        sema(&s);
-        if (s.error) c->sema_error = true;
-    }
+    SemaCtx s = semactx_new(c);
+    sema(&s);
+    if (s.error) c->sema_error = true;
 
     printf("Source: ");
     total += print_memory_size(source_mem);

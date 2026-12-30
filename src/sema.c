@@ -26,12 +26,8 @@ static void pop_scope(SemaCtx* s) {
     _listhdr(s->syms)->len = sc.symstart;
 }
 
-SemaCtx semactx_new(
-    struct Srcfile* src,
-    struct CompileCtx* compilectx
-) {
+SemaCtx semactx_new(struct CompileCtx* compilectx) {
     SemaCtx s = (SemaCtx){};
-    s.src = src;
     s.compilectx = compilectx;
     s.error = false;
 
@@ -127,12 +123,29 @@ void sema(SemaCtx* s) {
     //     }
     // }
 
-    Node* root = nd(s->src, 1);
+    Srcfile* rootfile = listget(s->compilectx->srcfiles, 0);
+    Node* root = nd(rootfile, 1);
     
-    IpKey k = (IpKey){ .tag = IP_TAG_TYPE_SIMPLE, .type_simple = TYPESIMPLE_BOOL };
-    IpIndex handle = ip_intern(&s->ip, &k);
-    IpKey k2 = (IpKey){ .tag = IP_TAG_TYPE_SIMPLE, .type_simple = TYPESIMPLE_BOOL };
-    IpIndex handle2 = ip_intern(&s->ip, &k2);
+    IpIndex returntype = ip_intern(&s->ip, &(IpKey){ .tag = IP_TAG_TYPE_SIMPLE, .type_simple = TYPESIMPLE_VOID });
+    IpIndex params = ip_intern(&s->ip, &(IpKey){ .tag = IP_TAG_TYPE_SIMPLE, .type_simple = TYPESIMPLE_BOOL });
+    IpIndex fn = ip_intern(&s->ip, &(IpKey){
+        .tag = IP_TAG_TYPE_FN,
+        .type_fn = { 
+            .returntype = returntype,  
+            .params_count = 1,
+            .params_civ = 0,
+            .params = &params
+        },
+    });
+    IpIndex fn2 = ip_intern(&s->ip, &(IpKey){
+        .tag = IP_TAG_TYPE_FN,
+        .type_fn = { 
+            .returntype = returntype,  
+            .params_count = 1,
+            .params_civ = 0,
+            .params = &params
+        },
+    });
 
-    printf("handle: %d\nhandle2: %d\n", handle, handle2);
+    printf("%d, %d\n", fn, fn2);
 }

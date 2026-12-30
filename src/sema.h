@@ -52,10 +52,7 @@ typedef struct {
     u32 currentns;
 } SemaCtx;
 
-SemaCtx semactx_new(
-    struct Srcfile* src,
-    struct CompileCtx* compilectx
-);
+SemaCtx semactx_new(struct CompileCtx* compilectx);
 void sema(SemaCtx* s);
 
 #endif

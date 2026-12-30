@@ -11,24 +11,46 @@ typedef enum {
 
     // data = enum TypeSimple
     IP_TAG_TYPE_SIMPLE,
+
     // data = index in extra
     //   0.  returntype
     //   1.  params_count
     //   2.. params
     IP_TAG_TYPE_FN,
+
+    // data = index in extra
+    //   0.  nameid 
+    //   1.  node ID
+    //   2.  owner ns ID
+    //   3.  type (points to IP_TAG_TYPE_FN)
+    IP_TAG_FN_DECL,
 } IpTag;
 
 typedef enum {
     TYPESIMPLE_BOOL,
     TYPESIMPLE_VOID,
     TYPESIMPLE_NULL,
+    TYPESIMPLE_GENERIC_POISON,
 } TypeSimple;
 
 typedef struct {
     IpTag tag;
     union {
         TypeSimple type_simple;
-        struct { IpIndex returntype; u32 params_count; IpIndex* params; } type_fn;
+
+        struct { 
+            IpIndex returntype; 
+            u32 params_count; 
+            u32 params_civ; 
+            IpIndex* params; 
+        } type_fn;
+
+        struct {
+            u32 nameid;
+            NodeIndex node;
+            u32 ownerns;
+            IpIndex type;
+        } fn_decl;
     };
 } IpKey;
 

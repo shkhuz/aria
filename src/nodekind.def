@@ -70,9 +70,12 @@ WRAP(ND_IMPORT)
 // rhs = unused
 WRAP(ND_INTLIT)
 
-// lhs = ident token ID
-// rhs = type node ID
+// lhs = index in nextra
+//     nextra[0] = civ token ID (0 for none)
+//     nextra[1] = type node ID
+// rhs = ident token ID
 WRAP(ND_PARAM)
+EXTRA(PARAM_CIV, PARAM_TYPE)
 
 // lhs = index in nextra where IDs of children are stored sequentially
 // rhs = child count

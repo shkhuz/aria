@@ -208,10 +208,14 @@ static void print_node(
         } break;
 
         case ND_PARAM: {
+            TokenIndex civ = nex(p->src, n, PARAM_CIV);
+            NodeIndex type = nex(p->src, n, PARAM_TYPE);
+
             printf("param ");
-            print_token(p, pn->lhs);
+            print_token(p, pn->rhs);
+            if (civ) printf(" civ=true");
             printf("\n");
-            print_node(p, pn->rhs, "type", cd, true);
+            print_node(p, type, "type", cd, true);
         } break;
 
         case ND_ROOT: {
@@ -306,7 +310,7 @@ void print_nodes(ParseCtx* p) {
     // }
 
     Node* r = nd(p->src, 1);
-    for (int i = 0; i < r->rhs; i++) {
+    for (u32 i = 0; i < r->rhs; i++) {
         print_node(
             p, 
             nex(p->src, 1, i), 

@@ -26,12 +26,20 @@ static bool key_eql(const Map* m, const void* key, u32 existingid) {
         case IP_TAG_NONE: return true;
         case IP_TAG_TYPE_SIMPLE: return k->type_simple == (TypeSimple)d; 
         case IP_TAG_TYPE_FN: {
-            if (k->type_fn.returntype != listget(ip->extra, d + 0)) return false;
+            if (k->type_fn.returntype != listget(ip->extra, d+0)) return false;
             u32 len = k->type_fn.params_count;
-            if (len != listget(ip->extra, d + 1)) return false;
-            return memcmp(k->type_fn.params, &listget(ip->extra, d + 2), len*sizeof(IpIndex)) == 0;
+            if (len != listget(ip->extra, d+1)) return false;
+            if (k->type_fn.params_civ != listget(ip->extra, d+2)) return false;
+            return memcmp(k->type_fn.params, &listget(ip->extra, d+3), len*sizeof(IpIndex)) == 0;
+        } break;
+        case IP_TAG_FN_DECL: {
+            if (k->fn_decl.nameid != listget(ip->extra, d+0)) return false;
+            if (k->fn_decl.node != listget(ip->extra, d+1)) return false;
+            if (k->fn_decl.ownerns != listget(ip->extra, d+2)) return false;
+            if (k->fn_decl.type != listget(ip->extra, d+3)) return false;
         } break;
     }
+    return true;
 }
 
 static u32 hash_key(Ip* ip, const IpKey* key) {
@@ -44,9 +52,16 @@ static u32 hash_key(Ip* ip, const IpKey* key) {
         case IP_TAG_TYPE_FN: {
             h = hashu32(h, key->type_fn.returntype);
             h = hashu32(h, key->type_fn.params_count);
+            h = hashu32(h, key->type_fn.params_civ);
             for (u32 i = 0; i < key->type_fn.params_count; i++) {
                 h = hashu32(h, key->type_fn.params[i]);
             }
+        } break;
+        case IP_TAG_FN_DECL: {
+            h = hashu32(h, key->fn_decl.nameid);
+            h = hashu32(h, key->fn_decl.node);
+            h = hashu32(h, key->fn_decl.ownerns);
+            h = hashu32(h, key->fn_decl.type);
         } break;
     }
     return h;
@@ -67,9 +82,17 @@ IpIndex ip_intern(Ip* ip, const IpKey* key) {
             data = listlen(ip->extra);
             listpush(ip->extra, key->type_fn.returntype);
             listpush(ip->extra, key->type_fn.params_count);
+            listpush(ip->extra, key->type_fn.params_civ);
             for (u32 i = 0; i < key->type_fn.params_count; i++) {
                 listpush(ip->extra, key->type_fn.params[i]); 
             }
+        } break;
+        case IP_TAG_FN_DECL: {
+            data = listlen(ip->extra);
+            listpush(ip->extra, key->fn_decl.nameid);
+            listpush(ip->extra, key->fn_decl.node);
+            listpush(ip->extra, key->fn_decl.ownerns);
+            listpush(ip->extra, key->fn_decl.type);
         } break;
     }
 
