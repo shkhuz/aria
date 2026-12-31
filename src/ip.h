@@ -4,7 +4,13 @@
 #include "types.h"
 #include "core.h"
 
-#define IP_NONE (IpIndex)0
+// Predefined Ip-interned values
+enum {
+    IP_NONE = 0,
+
+    IP_TYPE_BOOL,
+    IP_TYPE_VOID,
+};
 
 typedef enum {
     IP_TAG_NONE = 0,
@@ -40,8 +46,8 @@ typedef struct {
 
         struct { 
             IpIndex returntype; 
-            u32 params_count; 
-            u32 params_civ; 
+            u32 paramcount; 
+            u32 paramciv; 
             IpIndex* params; 
         } type_fn;
 
@@ -67,5 +73,8 @@ typedef struct {
 
 void ip_init(Arena* arena, Ip* ip);
 IpIndex ip_intern(Ip* ip, const IpKey* key);
+
+IpIndex ip_type_simple(Ip* ip, TypeSimple kind);
+IpIndex ip_type_fn(Ip* ip, IpIndex returntype, u32 paramcount, u32 paramciv, IpIndex* params);
 
 #endif

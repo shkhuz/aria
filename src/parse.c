@@ -283,8 +283,8 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
                 return 0;
             }
 
-            slice data = stri_lookup(
-                &p->compilectx->interner, 
+            Slice data = stri_lookup(
+                &p->compilectx->stri, 
                 tk(p->src, path)->extra
             );
             
@@ -602,7 +602,17 @@ static NodeIndex parse_fndecl(ParseCtx* p) {
         listlen(p->src->nextra),
         ident 
     });
-    listpush(p->src->nextra, listlen(p->sextra)-marker);
+    u32 paramcount = listlen(p->sextra)-marker;
+    if (paramcount > 32) {
+        Msg msg = msg_with_span(
+            MSG_ERROR,
+            "parameter count exceeds 32",
+            tkspan(p->src, ident)
+        );
+        msg_addl_thin(&msg, "consider using a tuple");
+        msg_emit(p, &msg);
+    }
+    listpush(p->src->nextra, paramcount);
     listpush(p->src->nextra, returntype);
     listpush(p->src->nextra, body);
     flush_sextra(p, marker);

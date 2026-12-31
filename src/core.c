@@ -479,21 +479,21 @@ void map_dump(const Map* m, const char* label, MapPrintFn print_item, FILE* out)
 // STRING INTERNING
 // =============================================================================
 
-void stri_init(Arena* arena, stri* s) {
+void stri_init(Arena* arena, Stri* s) {
     s->backing = NULL;
     listinit(arena, s->backing);
     map_init(arena, &s->map);
 }
 
 static bool stri_eql(const Map* m, const void* key, u32 existingid) {
-    const stri* s = containerof(m, stri, map);
-    const slice* k = key;
-    slice ent = listget(s->backing, existingid);
+    const Stri* s = containerof(m, Stri, map);
+    const Slice* k = key;
+    Slice ent = listget(s->backing, existingid);
     return ent.len == k->len && memcmp(ent.ptr, k->ptr, k->len) == 0;
 }
 
-u32 stri_intern(stri* s, const char* str, usize len) {
-    slice key = { .ptr = str, .len = len };
+u32 stri_intern(Stri* s, const char* str, usize len) {
+    Slice key = { .ptr = str, .len = len };
     u32 hash = hash_string(str, len);
     u32 found = map_get(&s->map, hash, &key, stri_eql);
     if (found != MAP_INVALID_ID) return found;
@@ -504,7 +504,11 @@ u32 stri_intern(stri* s, const char* str, usize len) {
     return newid;
 }
 
-slice stri_lookup(const stri* s, u32 id) {
+u32 stri_intern_cstr(Stri* s, const char* str) {
+    return stri_intern(s, str, strlen(str));
+}
+
+Slice stri_lookup(const Stri* s, u32 id) {
     return listget(s->backing, id);
 }
 

@@ -5,8 +5,10 @@
 #include "node.h"
 #include "compile.h"
 
-#define msg_with_span(kind, msg, span) _msg_with_span(kind, msg, span, s->src)
-#define msg_addl_fat(m, msg, span) _msg_addl_fat(m, msg, span, s->src)
+#define msg_with_span(kind, msg, span) _msg_with_span(kind, msg, span, src)
+#define msg_addl_fat(m, msg, span) _msg_addl_fat(m, msg, span, src)
+
+static IpIndex resolve_decl(SemaCtx* s, Srcfile* src, DeclIndex decl);
 
 static void msg_emit(SemaCtx* s, Msg* msg) {
     _msg_emit(msg, s->compilectx);
@@ -26,7 +28,30 @@ static void pop_scope(SemaCtx* s) {
     _listhdr(s->syms)->len = sc.symstart;
 }
 
-SemaCtx semactx_new(struct CompileCtx* compilectx) {
+static void prelude_decl(SemaCtx* s, const char* name, IpIndex ipval) {
+    listpush(s->decls, (Decl){
+        .nameid = stri_intern_cstr(&s->compilectx->stri, name),
+        .node = ND_NONE,
+        .ownerns = NS_PRELUDE, 
+        .state = DECL_RESOLVED,
+        .ipval = ipval
+    });
+}
+
+static void init_prelude(SemaCtx* s) {
+    assert(listlen(s->namespaces) == NS_PRELUDE);
+    assert(listlen(s->decls) == 1);
+    listpush(s->namespaces, (Namespace){
+        .parent = NS_NONE,
+        .declstart = 1,
+        .decllen = 0
+    });
+    prelude_decl(s, "bool", IP_TYPE_BOOL);
+    prelude_decl(s, "void", IP_TYPE_VOID);
+    listget(s->namespaces, NS_PRELUDE).decllen = listlen(s->decls)-1;
+}
+
+SemaCtx semactx_new(CompileCtx* compilectx) {
     SemaCtx s = (SemaCtx){};
     s.compilectx = compilectx;
     s.error = false;
@@ -37,13 +62,12 @@ SemaCtx semactx_new(struct CompileCtx* compilectx) {
     listinit(&s.compilectx->semaarena, s.syms);
     listinit(&s.compilectx->semaarena, s.scopes);
     listinit(&s.compilectx->semaarena, s.worklist);
-    s.currentns = 0;
 
     // NS_NONE
     listpush(s.namespaces, (Namespace){0});
     // DECL_NONE
     listpush(s.decls, (Decl){0});
-
+    init_prelude(&s);
     return s;
 }
 
@@ -58,94 +82,131 @@ static Sym* lookup_sym(SemaCtx* s, u32 nameid) {
     return NULL;
 }
 
-// static u32 create_ns(SemaCtx* s, u32 parent, NodeIndex container) {
-//     u32 ns = (u32)listlen(s->namespaces);
-//     u32 declstart = (u32)listlen(s->decls);
+static u32 collect_ns(SemaCtx* s, Srcfile* src, u32 parent, NodeIndex container) {
+    u32 ns = (u32)listlen(s->namespaces);
+    u32 declstart = (u32)listlen(s->decls);
 
-//     listpush(s->namespaces, (Namespace){
-//         .parent = parent,
-//         .declstart = declstart,
-//         .decllen = 0
-//     });
+    listpush(s->namespaces, (Namespace){
+        .parent = parent,
+        .declstart = declstart,
+        .decllen = 0
+    });
 
-//     Node* node = nd(s->src, container);
-//     for (u32 i = 0; i < node->rhs; i++) {
-//         NodeIndex child = nex(s->src, container, i);
-//         Node* childnode = nd(s->src, child);
-//         if (childnode->kind == ND_VARDECL || 
-//             childnode->kind == ND_FNDECL) {
-//             Decl d = (Decl){
-//                 .nameid = nd(s->src, child)->rhs,
-//                 .node = child,
-//                 .ownerns = ns,
-//                 .state = DECL_UNRESOLVED
-//             };
-//             listpush(s->decls, d);
-//         }
-//     }
+    Node* node = nd(src, container);
+    for (u32 i = 0; i < node->rhs; i++) {
+        NodeIndex child = nex(src, container, i);
+        Node* childnode = nd(src, child);
+        if (childnode->kind == ND_VARDECL || 
+            childnode->kind == ND_FNDECL) {
+            Decl d = (Decl){
+                .nameid = nd(src, child)->rhs,
+                .node = child,
+                .ownerns = ns,
+                .state = DECL_UNRESOLVED
+            };
+            listpush(s->decls, d);
+        }
+    }
     
-//     listget(s->namespaces, ns).decllen = (u32)listlen(s->decls)-declstart;
-//     return ns;
-// }
+    listget(s->namespaces, ns).decllen = (u32)listlen(s->decls)-declstart;
+    return ns;
+}
 
-// static IpIndex resolve_decl(SemaCtx* s, u32 declidx) {
-//     Decl* d = &listget(s->decls, declidx);
-//     if (d->state == DECL_RESOLVED) return d->spindex;
-//     if (d->state == DECL_RESOLVING) {
-//         Msg msg = msg_with_span(
-//             MSG_ERROR,
-//             "circular dependency",
-//             nd(s->src, d->node)->span
-//         );
-//         msg_emit(s, &msg);
-//         return 0;
-//     }
+static DeclIndex lookup_decl(SemaCtx* s, NsIndex ns, u32 nameid) {
+    while (ns != NS_NONE) {
+        Namespace* pns = &listget(s->namespaces, ns);
+        for (u32 i = pns->declstart + pns->decllen; i --> pns->declstart;) {
+            Decl* d = &listget(s->decls, i);
+            if (d->nameid == nameid) return i;
+        }
+        ns = pns->parent;
+    }
+    return DECL_NONE;
+}
 
-//     d->state = DECL_RESOLVING;
-//     Node* node = nd(s->src, d->node);
+static IpIndex resolve_ident(SemaCtx* s, Srcfile* src, NsIndex ns, u32 nameid, NodeIndex node) {
+    // TODO: sym lookup
+    DeclIndex decl = lookup_decl(s, ns, nameid);
+    if (decl == DECL_NONE) {
+        Msg msg = msg_with_span(
+            MSG_ERROR,
+            "undefined symbol",
+            nd(src, node)->span
+        );
+        msg_emit(s, &msg);
+        return IP_NONE;
+    }
+    return resolve_decl(s, src, decl);
+}
 
-//     switch (node->kind) {
-//         case ND_FNDECL: {
-            
-//         } break;
-//     }
-// }
+static IpIndex resolve_type(SemaCtx* s, Srcfile* src, NsIndex ns, NodeIndex node) {
+    // TODO: put this in resolve_node
+    IpIndex ipval = IP_NONE;
+    Node* n = nd(src, node);
+    switch (n->kind) {
+        case ND_SYM: {
+            ipval = resolve_ident(s, src, ns, tk(src, n->lhs)->extra, node);
+        } break;
+    }
+
+    // TODO: check if it's a type
+    return ipval;
+}
+
+static IpIndex resolve_decl(SemaCtx* s, Srcfile* src, DeclIndex decl) {
+    Decl* d = &listget(s->decls, decl);
+    if (d->state == DECL_RESOLVED) return d->ipval;
+    if (d->state == DECL_RESOLVING) {
+        Msg msg = msg_with_span(
+            MSG_ERROR,
+            "circular dependency",
+            nd(src, d->node)->span
+        );
+        msg_emit(s, &msg);
+        return 0;
+    }
+
+    d->state = DECL_RESOLVING;
+    NsIndex ns = d->ownerns;
+    NodeIndex n = d->node;
+    Node* node = nd(src, n);
+
+    switch (node->kind) {
+        case ND_FNDECL: {
+            u32 paramcount = nex(src, n, FNDECL_PARAMCOUNT);
+            NodeIndex returntype = nex(src, n, FNDECL_RETURNTYPE);
+            NodeIndex body = nex(src, n, FNDECL_BODY);
+
+            IpIndex ptypevals[32];
+            IpIndex returntypeval = IP_NONE;
+            u32 paramciv = 0;
+
+            for (u32 i = 0; i < paramcount; i++) {
+                NodeIndex param = nex(src, n, FNDECL_PARAMS+i);
+                NodeIndex ptype = nex(src, param, PARAM_TYPE);
+                ptypevals[i] = resolve_type(s, src, ns, ptype);
+                if (nex(src, param, PARAM_CIV)) paramciv |= 1 << i;
+            }
+            returntypeval = resolve_type(s, src, ns, returntype);
+
+            return ip_type_fn(&s->ip, returntypeval, paramcount, paramciv, ptypevals);
+        } break;
+    }
+}
 
 void sema(SemaCtx* s) {
-    // u32 rootns = create_ns(s, 0, 1);
-    // Namespace* ns = &listget(s->namespaces, rootns);
-    // for (u32 i = 0; i < ns->decllen; i++) {
-    //     u32 declidx = ns->declstart+i;
-    //     Decl* d = &listget(s->decls, declidx);
+    Srcfile* rootsrc = listget(s->compilectx->srcfiles, 0);
+    Node* rootnode = nd(rootsrc, 1);
+    u32 rootns = collect_ns(s, rootsrc, NS_PRELUDE, 1);
 
-    //     if (nd(s->src, d->node)->kind == ND_FNDECL /* TODO: add export check*/) {
-    //         IpIndex fndecl = resolve_decl(s, declidx);  
-    //     }
-    // }
+    Namespace* ns = &listget(s->namespaces, rootns);
+    for (u32 i = 0; i < ns->decllen; i++) {
+        u32 declidx = ns->declstart+i;
+        Decl* d = &listget(s->decls, declidx);
 
-    Srcfile* rootfile = listget(s->compilectx->srcfiles, 0);
-    Node* root = nd(rootfile, 1);
-    
-    IpIndex returntype = ip_intern(&s->ip, &(IpKey){ .tag = IP_TAG_TYPE_SIMPLE, .type_simple = TYPESIMPLE_VOID });
-    IpIndex params = ip_intern(&s->ip, &(IpKey){ .tag = IP_TAG_TYPE_SIMPLE, .type_simple = TYPESIMPLE_BOOL });
-    IpIndex fn = ip_intern(&s->ip, &(IpKey){
-        .tag = IP_TAG_TYPE_FN,
-        .type_fn = { 
-            .returntype = returntype,  
-            .params_count = 1,
-            .params_civ = 0,
-            .params = &params
-        },
-    });
-    IpIndex fn2 = ip_intern(&s->ip, &(IpKey){
-        .tag = IP_TAG_TYPE_FN,
-        .type_fn = { 
-            .returntype = returntype,  
-            .params_count = 1,
-            .params_civ = 0,
-            .params = &params
-        },
-    });
+        if (nd(rootsrc, d->node)->kind == ND_FNDECL /* TODO: add export check*/) {
+            IpIndex fndecl = resolve_decl(s, rootsrc, declidx);  
+        }
+    }
 
-    printf("%d, %d\n", fn, fn2);
 }

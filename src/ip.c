@@ -6,6 +6,11 @@ static inline u32 hashu32(u32 h, u32 v) {
     return h * 16777619u;
 }
 
+static void ip_predef(Ip* ip, IpIndex target, IpKey key) {
+    IpIndex actual = ip_intern(ip, &key);
+    assert(actual == target);
+}
+
 void ip_init(Arena* arena, Ip* ip) {
     map_init(arena, &ip->map);
     listinit(arena, ip->items);
@@ -13,6 +18,9 @@ void ip_init(Arena* arena, Ip* ip) {
 
     // Reserve 0 for IP_NONE
     listpush(ip->items, (IpItem){0});
+
+    ip_predef(ip, IP_TYPE_BOOL, (IpKey){.tag = IP_TAG_TYPE_SIMPLE, .type_simple = TYPESIMPLE_BOOL});
+    ip_predef(ip, IP_TYPE_VOID, (IpKey){.tag = IP_TAG_TYPE_SIMPLE, .type_simple = TYPESIMPLE_VOID});
 }
 
 static bool key_eql(const Map* m, const void* key, u32 existingid) {
@@ -27,9 +35,9 @@ static bool key_eql(const Map* m, const void* key, u32 existingid) {
         case IP_TAG_TYPE_SIMPLE: return k->type_simple == (TypeSimple)d; 
         case IP_TAG_TYPE_FN: {
             if (k->type_fn.returntype != listget(ip->extra, d+0)) return false;
-            u32 len = k->type_fn.params_count;
+            u32 len = k->type_fn.paramcount;
             if (len != listget(ip->extra, d+1)) return false;
-            if (k->type_fn.params_civ != listget(ip->extra, d+2)) return false;
+            if (k->type_fn.paramciv != listget(ip->extra, d+2)) return false;
             return memcmp(k->type_fn.params, &listget(ip->extra, d+3), len*sizeof(IpIndex)) == 0;
         } break;
         case IP_TAG_FN_DECL: {
@@ -51,9 +59,9 @@ static u32 hash_key(Ip* ip, const IpKey* key) {
         } break;
         case IP_TAG_TYPE_FN: {
             h = hashu32(h, key->type_fn.returntype);
-            h = hashu32(h, key->type_fn.params_count);
-            h = hashu32(h, key->type_fn.params_civ);
-            for (u32 i = 0; i < key->type_fn.params_count; i++) {
+            h = hashu32(h, key->type_fn.paramcount);
+            h = hashu32(h, key->type_fn.paramciv);
+            for (u32 i = 0; i < key->type_fn.paramcount; i++) {
                 h = hashu32(h, key->type_fn.params[i]);
             }
         } break;
@@ -81,9 +89,9 @@ IpIndex ip_intern(Ip* ip, const IpKey* key) {
         case IP_TAG_TYPE_FN: {
             data = listlen(ip->extra);
             listpush(ip->extra, key->type_fn.returntype);
-            listpush(ip->extra, key->type_fn.params_count);
-            listpush(ip->extra, key->type_fn.params_civ);
-            for (u32 i = 0; i < key->type_fn.params_count; i++) {
+            listpush(ip->extra, key->type_fn.paramcount);
+            listpush(ip->extra, key->type_fn.paramciv);
+            for (u32 i = 0; i < key->type_fn.paramcount; i++) {
                 listpush(ip->extra, key->type_fn.params[i]); 
             }
         } break;
@@ -100,4 +108,23 @@ IpIndex ip_intern(Ip* ip, const IpKey* key) {
     listpush(ip->items, (IpItem){ .tag = key->tag, .data = data });
     map_put(&ip->map, hash, newid);
     return newid;
+}
+
+IpIndex ip_type_simple(Ip* ip, TypeSimple kind) {
+    return ip_intern(ip, &(IpKey){
+        .tag = IP_TAG_TYPE_SIMPLE,
+        .type_simple = kind
+    });
+}
+
+IpIndex ip_type_fn(Ip* ip, IpIndex returntype, u32 paramcount, u32 paramciv, IpIndex* params) {
+    return ip_intern(ip, &(IpKey){
+        .tag = IP_TAG_TYPE_FN,
+        .type_fn = {
+            .returntype = returntype,
+            .paramcount = paramcount,
+            .paramciv = paramciv,
+            .params = params
+        }
+    });
 }

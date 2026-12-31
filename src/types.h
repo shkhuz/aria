@@ -11,6 +11,7 @@ typedef Index TokenIndex;
 typedef Index NodeIndex;
 typedef Index NextraIndex;
 typedef Index IpIndex;
-typedef Index IrRef;
+typedef Index NsIndex;
+typedef Index DeclIndex;
 
 #endif

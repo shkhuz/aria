@@ -68,7 +68,7 @@ static void print_node(
         } break;
 
         case ND_BLOCK: {
-            Index count = nex(p->src, n, BLOCK_CHILDRENCOUNT);
+            u32 count = nex(p->src, n, BLOCK_CHILDRENCOUNT);
             NodeIndex yield = nex(p->src, n, BLOCK_YIELD);
 
             printf("block count=%d\n", count);
@@ -105,7 +105,7 @@ static void print_node(
         } break;
 
         case ND_FNDECL: {
-            Index paramcount = nex(p->src, n, FNDECL_PARAMCOUNT);
+            u32 paramcount = nex(p->src, n, FNDECL_PARAMCOUNT);
             NodeIndex returntype = nex(p->src, n, FNDECL_RETURNTYPE);
             NodeIndex body = nex(p->src, n, FNDECL_BODY);
 
@@ -154,7 +154,7 @@ static void print_node(
         case ND_IF: {
             NodeIndex mainbr = nex(p->src, n, IF_MAINBR);
             NodeIndex elsebr = nex(p->src, n, IF_ELSEBR);
-            Index elseifcount = nex(p->src, n, IF_ELSEIFCOUNT);
+            u32 elseifcount = nex(p->src, n, IF_ELSEIFCOUNT);
 
             printf("if\n");
             print_node(p, mainbr, NULL, cd, 

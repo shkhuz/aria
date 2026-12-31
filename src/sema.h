@@ -9,6 +9,15 @@ struct CompileCtx;
 struct Srcfile;
 struct Token;
 
+enum {
+    NS_NONE = 0,
+    NS_PRELUDE = 1,
+};
+
+enum {
+    DECL_NONE = 0
+};
+
 typedef struct {
     u32 nameid;
     TokenIndex decl;
@@ -29,7 +38,7 @@ typedef struct {
     NodeIndex node;
     u32 ownerns;
     DeclState state;
-    IpIndex spindex;
+    IpIndex ipval;
 } Decl;
 
 typedef struct {
@@ -39,7 +48,6 @@ typedef struct {
 } Namespace;
 
 typedef struct {
-    struct Srcfile* src;
     struct CompileCtx* compilectx;
     bool error;
 
@@ -49,7 +57,6 @@ typedef struct {
     DefineList(syms, Sym);
     DefineList(scopes, Scope);
     DefineList(worklist, u32);
-    u32 currentns;
 } SemaCtx;
 
 SemaCtx semactx_new(struct CompileCtx* compilectx);

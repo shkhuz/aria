@@ -21,7 +21,7 @@ typedef struct CompileCtx {
     Arena permarena;
     Arena parsearena;
     Arena semaarena;
-    stri interner;
+    Stri stri;
 } CompileCtx;
 
 typedef struct {

@@ -32,14 +32,14 @@ static void compilectx_init(CompileCtx* c) {
     c->did_msg = false;
     listinit(&c->permarena, c->srcfiles);
     c->parsing_error = false;
-    stri_init(&c->permarena, &c->interner);
+    stri_init(&c->permarena, &c->stri);
 
     listinit(&c->parsearena, keywords);
     listinit(&c->parsearena, directives);
 
 #define DEF(list, k, v) (listpush(\
     list,\
-    (StrTokenMap){stri_intern(&c->interner, k, strlen(k)), v}\
+    (StrTokenMap){stri_intern(&c->stri, k, strlen(k)), v}\
 ));
     DEF(keywords,   "as",           TK_KW_AS);
     DEF(keywords,   "civ",          TK_KW_CIV);
@@ -136,8 +136,8 @@ int compilectx_init_path(CompileCtx* c, const char* path) {
 }
 
 static void stri_print_item(const Map* m, u32 id, FILE* out) {
-    const stri* s = containerof(m, stri, map);
-    slice ent = listget(s->backing, id);
+    const Stri* s = containerof(m, Stri, map);
+    Slice ent = listget(s->backing, id);
     fprintf(out, "\"%.*s\"", (int)ent.len, ent.ptr);
 }
 
@@ -216,7 +216,7 @@ void compile(CompileCtx* c) {
     total += print_memory_size(nextra_mem);
 
     // Add interner stats to total
-    // map_dump(&c->interner.map, "stri", stri_print_item, NULL);
+    // map_dump(&c->stri.map, "stri", stri_print_item, NULL);
 
     printf("\nTotal: %lu or ", total);
     print_memory_size(total);

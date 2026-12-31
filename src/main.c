@@ -26,7 +26,7 @@ int main() {
     );
     compile(&c);
 
-    // stri_print_stats(&c.interner);
+    // stri_print_stats(&c.stri);
     // if (c.parsing_error) compile_terminate(&c);
     // list_dump_chunks("srcfiles", c.srcfiles);
     // arena_print_segment_metrics(&c.permarena);

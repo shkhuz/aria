@@ -273,17 +273,18 @@ void map_dump(const Map* m, const char* label, MapPrintFn print_item, FILE* out)
 typedef struct {
     const char* ptr;
     usize len;
-} slice;
+} Slice;
 
 typedef struct {
     Map map;
-    DefineList(backing, slice);
-} stri;
+    DefineList(backing, Slice);
+} Stri;
 
-void stri_init(Arena* arena, stri* s);
-u32 stri_intern(stri* s, const char* str, usize len);
-slice stri_lookup(const stri* s, u32 id);
-void stri_print_stats(const stri* s);
+void stri_init(Arena* arena, Stri* s);
+u32 stri_intern(Stri* s, const char* str, usize len);
+u32 stri_intern_cstr(Stri* s, const char* str);
+Slice stri_lookup(const Stri* s, u32 id);
+void stri_print_stats(const Stri* s);
 
 // =============================================================================
 // FILE IO
