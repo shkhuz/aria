@@ -1,3 +1,6 @@
-fn outer(civ a: bool) void {
+fn outer1() void {}
+fn outer(civ a: outer1) void {
 
 }
+
+imm a = ds;

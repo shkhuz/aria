@@ -9,6 +9,12 @@ struct CompileCtx;
 struct Srcfile;
 struct Token;
 
+#define REF_IP_BIT (1u << 31)
+static inline Ref ref_from_ip(IpIndex ip) { return ip | REF_IP_BIT; }
+static inline Ref ref_from_inst(u32 inst) { return inst; }
+static inline bool ref_is_ip(Ref ref) { return (ref & REF_IP_BIT) != 0; }
+static inline IpIndex ref_to_ip(Ref ref) { assert(ref_is_ip(ref)); return ref & ~REF_IP_BIT; }
+
 enum {
     NS_NONE = 0,
     NS_PRELUDE = 1,
@@ -16,6 +22,10 @@ enum {
 
 enum {
     DECL_NONE = 0
+};
+
+enum {
+    REF_NONE = REF_IP_BIT | IP_NONE,
 };
 
 typedef struct {
@@ -47,7 +57,7 @@ typedef struct {
     u32 decllen;
 } Namespace;
 
-typedef struct {
+typedef struct SemaCtx {
     struct CompileCtx* compilectx;
     bool error;
 

@@ -160,10 +160,21 @@ typedef struct {
 
 // This macro takes a char buffer and a string, and pushes the string content
 // into the buffer, not the pointer to the string.
-#define bufstrexpandpush(b, e) {usize COMBINE(__tmpsize, __LINE__) = strlen((e)); \
-    (buffit((b), (COMBINE(__tmpsize, __LINE__)) + buflen((b))), \
-    (memcpy(&((b)[_bufhdr((b))->len]), (e), (COMBINE(__tmpsize, __LINE__)))), \
-    (_bufhdr((b))->len += (COMBINE(__tmpsize, __LINE__))));}
+#define bufstrxpush(b, e) do { \
+    const char* COMBINE(__tmps, __LINE__) = (e); \
+    usize COMBINE(__tmpsize, __LINE__) = strlen(COMBINE(__tmps, __LINE__)); \
+    buffit((b), COMBINE(__tmpsize, __LINE__) + buflen((b))); \
+    memcpy(&((b)[_bufhdr((b))->len]), COMBINE(__tmps, __LINE__), COMBINE(__tmpsize, __LINE__)); \
+    _bufhdr((b))->len += COMBINE(__tmpsize, __LINE__); \
+} while (0)
+
+#define bufslicexpush(b, s) do { \
+    __typeof__(s) COMBINE(__tmps, __LINE__) = (s); \
+    usize COMBINE(__tmpsize, __LINE__) = COMBINE(__tmps, __LINE__).len; \
+    buffit((b), COMBINE(__tmpsize, __LINE__) + buflen((b))); \
+    memcpy(&((b)[_bufhdr((b))->len]), COMBINE(__tmps, __LINE__).ptr, COMBINE(__tmpsize, __LINE__)); \
+    _bufhdr((b))->len += COMBINE(__tmpsize, __LINE__); \
+} while (0)
 
 #define bufpop(b) (buflen(b) > 0 ? (b)[--_bufhdr((b))->len] : 0)
 

@@ -13,5 +13,6 @@ typedef Index NextraIndex;
 typedef Index IpIndex;
 typedef Index NsIndex;
 typedef Index DeclIndex;
+typedef Index Ref;
 
 #endif

@@ -4,12 +4,24 @@
 #include "types.h"
 #include "core.h"
 
+struct SemaCtx;
+
 // Predefined Ip-interned values
 enum {
     IP_NONE = 0,
 
     IP_TYPE_BOOL,
+    IP_TYPE_NULL,
+    IP_TYPE_TYPE,
+    IP_TYPE_UNDEFINED,
     IP_TYPE_VOID,
+
+    IP_FALSE,
+    IP_TRUE,
+    IP_NULL,
+    IP_UNDEFINED,
+    IP_VOID,
+    IP_GENERIC_POISON,
 };
 
 typedef enum {
@@ -17,6 +29,9 @@ typedef enum {
 
     // data = enum TypeSimple
     IP_TAG_TYPE_SIMPLE,
+
+    // data = enum ValSimple
+    IP_TAG_VAL_SIMPLE,
 
     // data = index in extra
     //   0.  returntype
@@ -34,15 +49,26 @@ typedef enum {
 
 typedef enum {
     TYPESIMPLE_BOOL,
-    TYPESIMPLE_VOID,
     TYPESIMPLE_NULL,
-    TYPESIMPLE_GENERIC_POISON,
+    TYPESIMPLE_TYPE,
+    TYPESIMPLE_UNDEFINED,
+    TYPESIMPLE_VOID,
 } TypeSimple;
+
+typedef enum {
+    VALSIMPLE_FALSE,
+    VALSIMPLE_TRUE,
+    VALSIMPLE_NULL,
+    VALSIMPLE_UNDEFINED,
+    VALSIMPLE_VOID,
+    VALSIMPLE_GENERIC_POISON,
+} ValSimple;
 
 typedef struct {
     IpTag tag;
     union {
         TypeSimple type_simple;
+        ValSimple val_simple;
 
         struct { 
             IpIndex returntype; 
@@ -69,12 +95,18 @@ typedef struct {
     Map map;
     DefineList(items, IpItem);
     DefineList(extra, u32);
+    // Buffer to temporarily hold tostring() before putting
+    // it into an arena.
+    char* tostr;
 } Ip;
 
 void ip_init(Arena* arena, Ip* ip);
 IpIndex ip_intern(Ip* ip, const IpKey* key);
+IpIndex ip_typeof(Ip* ip, IpIndex ipval);
+char* ip_tostring(Ip* ip, struct SemaCtx* s, IpIndex ipval);
 
 IpIndex ip_type_simple(Ip* ip, TypeSimple kind);
 IpIndex ip_type_fn(Ip* ip, IpIndex returntype, u32 paramcount, u32 paramciv, IpIndex* params);
+IpIndex ip_fn_decl(Ip* ip, u32 nameid, NodeIndex node, NsIndex ownerns, IpIndex type);
 
 #endif
