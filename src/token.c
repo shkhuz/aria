@@ -1,13 +1,13 @@
 #include "token.h"
 #include "compile.h"
 
-const char* tokenkind_strs[] = {
-    FOREACH_TOKENKIND(STRING_GEN)
+const char* tokentag_strs[] = {
+    FOREACH_TOKENTAG(STRING_GEN)
 };
 
-Token token_new(TokenKind kind, Span span) {
+Token token_new(TokenTag tag, Span span) {
     Token token = (Token){
-        .kind = kind,
+        .tag = tag,
         .span = span,
         .extra = -1
     };
@@ -51,6 +51,6 @@ bool token_lexeme_eqlto(
 // }
 
 // TODO: maybe remove this?
-// char* tokenkind_tostring(TokenKind kind) {
+// char* tokentag_tostring(TokenTag tag) {
 //     return "";
 // }

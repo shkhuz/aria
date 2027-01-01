@@ -26,39 +26,12 @@ enum {
 };
 
 typedef enum {
-    IP_TAG_NONE = 0,
-
-    // data = enum TypeSimple
-    IP_TAG_TYPE_SIMPLE,
-
-    // Coerced/fixed type
-    // data = packed u32 (sign+bitlength)
-    IP_TAG_TYPE_INT,
-
-    // data = index in extra
-    //   0.  returntype
-    //   1.  params_count
-    //   2.. params
-    IP_TAG_TYPE_FN,
-
-
-    // data = enum ValSimple
-    IP_TAG_VAL_SIMPLE,
-
-    // data = index in extra
-    //   0.  type
-    //   1.  lo
-    //   2.  hi
-    IP_TAG_INT_POS,
-    IP_TAG_INT_NEG,
-
-    // data = index in extra
-    //   0.  nameid 
-    //   1.  node ID
-    //   2.  owner ns ID
-    //   3.  type (points to IP_TAG_TYPE_FN)
-    IP_TAG_FN_DECL,
+    #define WRAP(TAG) TAG,
+    #include "iptag.def"
+    #undef WRAP
 } IpTag;
+
+extern const char* iptag_strs[];
 
 typedef enum {
     TYPESIMPLE_BOOL,
@@ -131,14 +104,14 @@ void ip_init(Arena* arena, Ip* ip);
 IpIndex ip_intern(Ip* ip, const IpKey* key);
 IpIndex ip_typeof(Ip* ip, IpIndex ipval);
 char* ip_tostring(Ip* ip, struct SemaCtx* s, IpIndex ipval);
+void ip_dump(Ip* ip, struct SemaCtx* s);
 
-IpIndex ip_type_simple(Ip* ip, TypeSimple kind);
+IpIndex ip_type_simple(Ip* ip, TypeSimple tag);
 IpIndex ip_type_int(Ip* ip, bool signd, u32 bits);
 IpIndex ip_type_fn(Ip* ip, IpIndex returntype, u32 paramcount, u32 paramciv, IpIndex* params);
 
 IpIndex ip_int(Ip* ip, IpIndex type, bool neg, u64 val);
 IpIndex ip_fn_decl(Ip* ip, u32 nameid, NodeIndex node, NsIndex ownerns, IpIndex type);
 
-void ip_dump(Ip* ip, FILE* out);
 
 #endif

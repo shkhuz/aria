@@ -126,12 +126,12 @@ static u32 collect(SemaCtx* s, Srcfile* src, u32 parent, NodeIndex container) {
     });
 
     Node* node = nd(src, container);
-    assert(node->kind == ND_ROOT || node->kind == ND_STRUCT);
+    assert(node->tag == ND_ROOT || node->tag == ND_STRUCT);
     for (u32 i = 0; i < node->rhs; i++) {
         NodeIndex child = nex(src, container, i);
         Node* childnode = nd(src, child);
-        if (childnode->kind == ND_VARDECL || 
-            childnode->kind == ND_FNDECL) {
+        if (childnode->tag == ND_VARDECL || 
+            childnode->tag == ND_FNDECL) {
             Decl d = (Decl){
                 .nameid = tk(src, childnode->rhs)->extra,
                 .node = child,
@@ -210,7 +210,7 @@ static Ref sema_expr(SemaCtx* s, Srcfile* src, NsIndex ns, bool civ, NodeIndex n
     Ref ref = REF_NONE;
     Node* n = nd(src, node);
 
-    switch (n->kind) {
+    switch (n->tag) {
         case ND_SYM: {
             ref = resolve_ident(s, src, ns, tk(src, n->lhs)->extra, node);
         } break;
@@ -280,7 +280,7 @@ static IpIndex resolve_decl(SemaCtx* s, Srcfile* src, DeclIndex decl) {
     Node* node = nd(src, n);
 
     IpIndex ipval = IP_NONE;
-    switch (node->kind) {
+    switch (node->tag) {
         case ND_FNDECL: {
             u32 paramcount = nex(src, n, FNDECL_PARAMCOUNT);
             NodeIndex returntype = nex(src, n, FNDECL_RETURNTYPE);
@@ -333,8 +333,10 @@ void sema(SemaCtx* s) {
         u32 declidx = ns->declstart+i;
         Decl* d = &listget(s->decls, declidx);
 
-        if (nd(rootsrc, d->node)->kind == ND_FNDECL /* TODO: add export check*/) {
+        if (nd(rootsrc, d->node)->tag == ND_FNDECL /* TODO: add export check*/) {
             IpIndex fndecl = resolve_decl(s, rootsrc, declidx);  
         }
     }
+
+    ip_dump(&s->ip, s);
 }

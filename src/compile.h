@@ -26,7 +26,7 @@ typedef struct CompileCtx {
 
 typedef struct {
     u32 k;
-    TokenKind v;
+    TokenTag v;
 } StrTokenMap;
 
 extern DefineList(keywords, StrTokenMap);

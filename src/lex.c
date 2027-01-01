@@ -14,7 +14,7 @@ LexCtx lexctx_new(
     listinit(&compilectx->parsearena, l.src->tokens);
     // Index 0 is a placeholder
     // for error/empty tokens.
-    listpush(l.src->tokens, (Token){.kind = TK_NONE});
+    listpush(l.src->tokens, (Token){.tag = TK_NONE});
     l.start = src->handle.contents;
     l.current = l.start;
     l.lastnl = l.start;
@@ -68,21 +68,21 @@ static inline char peek(LexCtx* l) {
     return *(l->current+1); 
 }
 
-static void push_tok(LexCtx* l, TokenKind kind) {
-    Token t = token_new(kind, span_from_start_to_current(l));
+static void push_tok(LexCtx* l, TokenTag tag) {
+    Token t = token_new(tag, span_from_start_to_current(l));
     listpush(l->src->tokens, t);
 }
 
-static inline void push_tok_adv(LexCtx* l, TokenKind kind) {   
+static inline void push_tok_adv(LexCtx* l, TokenTag tag) {   
     l->current++;
-    push_tok(l, kind);
+    push_tok(l, tag);
 }
 
 static void push_tok_adv_cond(
     LexCtx* l, 
     char c, 
-    TokenKind match, 
-    TokenKind orelse
+    TokenTag match, 
+    TokenTag orelse
 ) {
     l->current++;
     if (*l->current == c) push_tok_adv(l, match);
@@ -108,7 +108,7 @@ void lex(LexCtx* l) {
             case 'O': case 'P': case 'Q': case 'R': case 'S':
             case 'T': case 'U': case 'V': case 'W': case 'X':
             case 'Y': case 'Z': case '_': {           
-                TokenKind kind = TK_IDENT;
+                TokenTag tag = TK_IDENT;
                 while (isalnum(*l->current) || *l->current == '_')
                     l->current++;
 
@@ -120,11 +120,11 @@ void lex(LexCtx* l) {
                 for (usize i = 0; i < listlen(keywords); i++) {
                     StrTokenMap m = listget(keywords, i);
                     if (id == m.k) {
-                        kind = m.v;
+                        tag = m.v;
                         break;
                     }
                 }
-                push_tok(l, kind);
+                push_tok(l, tag);
                 last_tok(l)->extra = id;
             } break;
 
@@ -146,7 +146,7 @@ void lex(LexCtx* l) {
             } break;
 
             case '@': {
-                TokenKind kind = TK_NONE;
+                TokenTag tag = TK_NONE;
                 l->current++;
                 if (isalpha(*l->current) || *l->current == '_') l->current++;
                 while (isalnum(*l->current) || *l->current == '_') l->current++;
@@ -159,12 +159,12 @@ void lex(LexCtx* l) {
                 for (usize i = 0; i < listlen(directives); i++) {
                     StrTokenMap m = listget(directives, i);
                     if (id == m.k) {
-                        kind = m.v;
+                        tag = m.v;
                         break;
                     }
                 }
 
-                if (kind == TK_NONE) {
+                if (tag == TK_NONE) {
                     Msg msg = msg_with_span(
                         MSG_ERROR,
                         "unknown directive",
@@ -172,7 +172,7 @@ void lex(LexCtx* l) {
                     );
                     msg_emit(l, &msg);
                 } else {
-                    push_tok(l, kind);
+                    push_tok(l, tag);
                     last_tok(l)->extra = id;
                 }
             } break;

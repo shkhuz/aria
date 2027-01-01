@@ -9,26 +9,26 @@ typedef enum {
     IFBR_IF,
     IFBR_ELSEIF,
     IFBR_ELSE,
-} IfBrKind;
+} IfBrTag;
 
 typedef enum {
-    #define WRAP(KIND) KIND,
+    #define WRAP(TAG) TAG,
     #define EXTRA(...)
-    #include "nodekind.def"
+    #include "nodetag.def"
     #undef WRAP
     #undef EXTRA
-} NodeKind;
+} NodeTag;
 
-#define WRAP(KIND)
+#define WRAP(TAG)
 #define EXTRA(...) enum { __VA_ARGS__ };
-#include "nodekind.def"
+#include "nodetag.def"
 #undef WRAP
 #undef EXTRA
 
-extern const char* nodekind_strs[];
+extern const char* nodetag_strs[];
 
 struct Node {
-    NodeKind kind;
+    NodeTag tag;
     Span span;
     u32 lhs, rhs;
 };

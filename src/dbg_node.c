@@ -9,7 +9,7 @@ void print_tokens(Srcfile* src) {
         Token* t = tk(src, i);
         printf(
             "%15s '%s' %d,%d, extra=%d\n", 
-            tokenkind_strs[t->kind], 
+            tokentag_strs[t->tag], 
             span_tostring(t->span, src),
             t->span.start,
             t->span.end,
@@ -55,7 +55,7 @@ static void print_node(
     Node* pn = nd(p->src, n);
 
     printf("[%d] ", n);
-    switch (pn->kind) {
+    switch (pn->tag) {
         case ND_NONE: 
         case ND_LEN: {
             assert(0);
@@ -175,12 +175,12 @@ static void print_node(
         } break;
 
         case ND_IFBR: {
-            IfBrKind kind = (IfBrKind)nex(p->src, n, IFBR_KIND);
+            IfBrTag tag = (IfBrTag)nex(p->src, n, IFBR_TAG);
             NodeIndex cond = nex(p->src, n, IFBR_COND);
             TokenIndex capture = nex(p->src, n, IFBR_CAPTURE);
             NodeIndex body = nex(p->src, n, IFBR_BODY);
 
-            switch (kind) {
+            switch (tag) {
                 case IFBR_IF:       printf("ifbr"); break;
                 case IFBR_ELSEIF:   printf("elseifbr"); break;
                 case IFBR_ELSE:     printf("else"); break;
@@ -191,7 +191,7 @@ static void print_node(
             }
             printf("\n");
 
-            if (kind != IFBR_ELSE) print_node(p, cond, "cond", cd, false);
+            if (tag != IFBR_ELSE) print_node(p, cond, "cond", cd, false);
             print_node(p, body, "body", cd, true);
         } break;
 
@@ -302,7 +302,7 @@ void print_nodes(ParseCtx* p) {
 
     // for (int i = 0; i < (int)listlen(p->src->nodes); i++) {
     //     Node* n = &listget(p->src->nodes, i);
-    //     printf("  at nodes[%2d] -> k=%s, lhs=%d, rhs=%d\n", i, nodekind_strs[n->kind], n->lhs, n->rhs);
+    //     printf("  at nodes[%2d] -> k=%s, lhs=%d, rhs=%d\n", i, nodetag_strs[n->tag], n->lhs, n->rhs);
     // }
 
     // for (int i = 0; i < (int)listlen(p->src->nextra); i++) {

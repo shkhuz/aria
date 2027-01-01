@@ -88,7 +88,7 @@ static inline TokenIndex goto_prev_token(ParseCtx* p) {
 }
 
 static void check_eof(ParseCtx* p, TokenIndex pair) {
-    if (current(p)->kind == TK_EOF) {
+    if (current(p)->tag == TK_EOF) {
         Msg msg = msg_with_span(
             MSG_ERROR,
             "unexpected end of file",
@@ -99,22 +99,22 @@ static void check_eof(ParseCtx* p, TokenIndex pair) {
     }
 }
 
-static bool match(ParseCtx* p, TokenKind kind) {
-    if (current(p)->kind == kind) {
+static bool match(ParseCtx* p, TokenTag tag) {
+    if (current(p)->tag == tag) {
         goto_next_token(p);
         return true;
     }
     return false;
 }
 
-static TokenIndex expect(ParseCtx* p, TokenKind kind, const char* msgstr) {
-    if (!match(p, kind)) {
+static TokenIndex expect(ParseCtx* p, TokenTag tag, const char* msgstr) {
+    if (!match(p, tag)) {
         Msg msg = msg_with_span(
             MSG_ERROR,
             msgstr,
             currentspan(p)
         );
-        // if (kind == TK_IDENT) {
+        // if (tag == TK_IDENT) {
         //     for (int i = 0; i < KEYWORDS_LEN; i++) {
         //         if (token_lexeme_eqlto(current(p), p->src, keywords[i].k)) {
         //             msg_addl_thin(
@@ -166,11 +166,11 @@ static void flush_sextra(ParseCtx* p, usize marker) {
 static void check_nestedif_nobraces(
     ParseCtx* p,
     NodeIndex check,
-    NodeKind parent
+    NodeTag parent
 ) {
     Node* n = nd(p->src, check);
     // TODO: add while, for, etc
-    if (n->kind == ND_IF) {
+    if (n->tag == ND_IF) {
         char* name = NULL;
         switch (parent) {
             case ND_IFBR:  name = "`if` branch"; break;
@@ -195,17 +195,17 @@ static inline TokenIndex expect_capture_ident(ParseCtx* p) {
 static NodeIndex parse_ifbr(
     ParseCtx* p, 
     TokenIndex kw, 
-    IfBrKind brkind
+    IfBrTag brtag
 ) {
     NodeIndex cond = 0;
     TokenIndex capture = 0;
-    if (brkind != IFBR_ELSE) {
+    if (brtag != IFBR_ELSE) {
         expect_lparen(p);
         cond = parse_expr(p);
         expect_rparen(p);
     } 
-    if (current(p)->kind == TK_IDENT && 
-        next(p)->kind == TK_COLON) {
+    if (current(p)->tag == TK_IDENT && 
+        next(p)->tag == TK_COLON) {
         capture = goto_next_token(p);
         goto_next_token(p);
     }
@@ -218,7 +218,7 @@ static NodeIndex parse_ifbr(
         listlen(p->src->nextra),
         kw
     });  
-    listpush(p->src->nextra, (Index)brkind);
+    listpush(p->src->nextra, (Index)brtag);
     listpush(p->src->nextra, cond);
     listpush(p->src->nextra, capture);
     listpush(p->src->nextra, body);
@@ -391,12 +391,12 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
 
         TokenIndex capture = 0;
         TokenIndex star = 0;
-        if ((current(p)->kind == TK_IDENT &&
-             next(p)->kind == TK_COLON) ||
-            (current(p)->kind == TK_STAR &&
-             next(p)->kind == TK_IDENT &&
-             tk(p->src, p->current+2)->kind == TK_COLON)) {
-            if (current(p)->kind == TK_STAR)
+        if ((current(p)->tag == TK_IDENT &&
+             next(p)->tag == TK_COLON) ||
+            (current(p)->tag == TK_STAR &&
+             next(p)->tag == TK_IDENT &&
+             tk(p->src, p->current+2)->tag == TK_COLON)) {
+            if (current(p)->tag == TK_STAR)
                 star = goto_next_token(p);
             capture = goto_next_token(p);
             goto_next_token(p);
@@ -434,8 +434,8 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
         expect_rparen(p);
 
         TokenIndex capture = 0;
-        if (current(p)->kind == TK_IDENT && 
-            next(p)->kind == TK_COLON) {
+        if (current(p)->tag == TK_IDENT && 
+            next(p)->tag == TK_COLON) {
             capture = goto_next_token(p);
             goto_next_token(p);
         }
@@ -463,13 +463,13 @@ static NodeIndex parse_atom_expr(ParseCtx* p) {
         listpush(p->src->nextra, mainbody);
         listpush(p->src->nextra, elsebody);
         return listlastidx(p->src->nodes);
-    } else if (current(p)->kind == TK_LBRACE) {
+    } else if (current(p)->tag == TK_LBRACE) {
         return parse_block(p);
     } 
 
     Msg msg = msg_with_span(
         MSG_ERROR,
-        current(p)->kind == TK_SEMICOLON
+        current(p)->tag == TK_SEMICOLON
             ? "unexpected `;`"
             : "expected expression",
         currentspan(p)
@@ -482,15 +482,15 @@ static NodeIndex parse_binary_addsub(ParseCtx* p) {
     NodeIndex left = parse_atom_expr(p);
     while (match(p, TK_PLUS) || match(p, TK_MINUS)) {
         TokenIndex op = p->current-1;
-        NodeKind kind;
-        switch (tk(p->src, op)->kind) {
-            case TK_PLUS:  kind = ND_ADD; break;
-            case TK_MINUS: kind = ND_SUB; break;
+        NodeTag tag;
+        switch (tk(p->src, op)->tag) {
+            case TK_PLUS:  tag = ND_ADD; break;
+            case TK_MINUS: tag = ND_SUB; break;
             default: assert(0); break;
         }
         NodeIndex right = parse_atom_expr(p);
         listpush(p->src->nodes, (Node){
-            kind,
+            tag,
             span_from_two(
                 ndspan(p->src, left),
                 ndspan(p->src, right)
@@ -574,14 +574,14 @@ static NodeIndex parse_fndecl(ParseCtx* p) {
         listpush(p->src->nextra, ptype);
 
         listpush(p->sextra, listlastidx(p->src->nodes));
-        if (current(p)->kind != TK_RPAREN) {
+        if (current(p)->tag != TK_RPAREN) {
             expect_comma(p);
         }
     }
 
     NodeIndex returntype = parse_expr(p);
-    if (current(p)->kind != TK_LBRACE 
-            && nd(p->src, returntype)->kind == ND_BLOCK) {
+    if (current(p)->tag != TK_LBRACE 
+            && nd(p->src, returntype)->tag == ND_BLOCK) {
         Msg msg = msg_with_span(
             MSG_ERROR,
             "expected `{` for function body",
@@ -639,7 +639,7 @@ static NodeIndex parse_astnode_root(ParseCtx* p) {
         TokenIndex ident = p->current-1;
         if (match(p, TK_COLON)) {
             NodeIndex type = parse_expr(p);
-            if (current(p)->kind != TK_RBRACE) {
+            if (current(p)->tag != TK_RBRACE) {
                 expect_comma(p);
             }
 
@@ -683,8 +683,8 @@ static NodeIndex parse_block(ParseCtx* p) {
     while (!match(p, TK_RBRACE)) {
         check_eof(p, lbrace);
         NodeIndex child = 0;
-        if (current(p)->kind == TK_KW_CIV &&
-            (next(p)->kind == TK_KW_IMM || next(p)->kind == TK_KW_MUT)) {
+        if (current(p)->tag == TK_KW_CIV &&
+            (next(p)->tag == TK_KW_IMM || next(p)->tag == TK_KW_MUT)) {
             p->current += 2;
             child = parse_vardecl(p, p->current-2); 
         } else if (match(p, TK_KW_IMM) || match(p, TK_KW_MUT)) {
@@ -712,14 +712,14 @@ static NodeIndex parse_block(ParseCtx* p) {
         } else {
             NodeIndex n = parse_expr(p);
             // The type of AST that warrants skipping the semicolon 
-            // should have a child of kind ND_BLOCK or itself be ND_BLOCK.
+            // should have a child of tag ND_BLOCK or itself be ND_BLOCK.
             // Nodes having child at the end:
             // - ND_CIV
             // - ND_IF
             // - ...
             Node* pn = nd(p->src, n);
             NodeIndex lastexpr = 0;
-            switch (pn->kind) {
+            switch (pn->tag) {
                 case ND_BLOCK: {
                     lastexpr = n;
                 } break;
@@ -747,8 +747,8 @@ static NodeIndex parse_block(ParseCtx* p) {
                 default: break;
             }
 
-            if (nd(p->src, lastexpr)->kind == ND_BLOCK) {
-            } else if (current(p)->kind == TK_COLON) {
+            if (nd(p->src, lastexpr)->tag == ND_BLOCK) {
+            } else if (current(p)->tag == TK_COLON) {
                 expect(
                     p, 
                     TK_SEMICOLON, 
@@ -784,7 +784,7 @@ static NodeIndex parse_block(ParseCtx* p) {
 
 void parse(ParseCtx* p) {
     usize marker = listlen(p->sextra);
-    while (current(p)->kind != TK_EOF) {
+    while (current(p)->tag != TK_EOF) {
         NodeIndex child = parse_astnode_root(p);
         listpush(p->sextra, child);
     }

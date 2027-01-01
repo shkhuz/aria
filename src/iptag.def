@@ -1,0 +1,32 @@
+WRAP(IP_TAG_NONE)
+
+// data = enum TypeSimple
+WRAP(IP_TAG_TYPE_SIMPLE)
+
+// Coerced/fixed type
+// data = packed u32 (sign+bitlength)
+WRAP(IP_TAG_TYPE_INT)
+
+// data = index in extra
+//   0.  returntype
+//   1.  paramcount
+//   2.  paramciv
+//   3.. params
+WRAP(IP_TAG_TYPE_FN)
+
+// data = enum ValSimple
+WRAP(IP_TAG_VAL_SIMPLE)
+
+// data = index in extra
+//   0.  type
+//   1.  lo
+//   2.  hi
+WRAP(IP_TAG_INT_POS)
+WRAP(IP_TAG_INT_NEG)
+
+// data = index in extra
+//   0.  nameid 
+//   1.  node ID
+//   2.  owner ns ID
+//   3.  type (points to IP_TAG_TYPE_FN)
+WRAP(IP_TAG_FN_DECL)

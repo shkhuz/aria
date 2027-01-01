@@ -5,7 +5,7 @@
 #include "core.h"
 #include "srcfile.h"
 
-#define FOREACH_TOKENKIND(WRAP)\
+#define FOREACH_TOKENTAG(WRAP)\
     WRAP(TK_NONE)\
     WRAP(TK_COLON)\
     WRAP(TK_COMMA)\
@@ -39,17 +39,17 @@
     WRAP(TK_LEN)
 
 typedef enum {
-    FOREACH_TOKENKIND(ENUM_GEN)
-} TokenKind;
-extern const char* tokenkind_strs[];
+    FOREACH_TOKENTAG(ENUM_GEN)
+} TokenTag;
+extern const char* tokentag_strs[];
 
 struct Token {
-    TokenKind kind;
+    TokenTag tag;
     Span span;
     int extra;
 };
 
-Token token_new(TokenKind kind, Span span);
+Token token_new(TokenTag tag, Span span);
 bool token_lexeme_eqlto(
     TokenIndex token,
     Srcfile* src, 
@@ -61,6 +61,6 @@ bool token_lexeme_eqlto(
 //     Srcfile* src
 // );
 // char* token_tostring(Token* token, Srcfile* src);
-// char*  tokenkind_tostring(TokenKind kind);
+// char*  tokentag_tostring(TokenTag tag);
 
 #endif

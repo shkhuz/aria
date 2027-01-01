@@ -2,6 +2,12 @@
 #include "sema.h"
 #include "compile.h"
 
+const char* iptag_strs[] = {
+    #define WRAP(TAG) #TAG,
+    #include "iptag.def"
+    #undef WRAP
+};
+
 static inline u32 hashinit() { return 2166136261u; }
 static inline u32 hashu32(u32 h, u32 v) {
     h ^= v;
@@ -240,14 +246,17 @@ static void ip_tostring_rec(Ip* ip, SemaCtx* s, IpIndex ipval) {
         } break;
 
         case IP_TAG_TYPE_FN: {
+            IpIndex returntype = listget(ip->extra, d+0);
+            u32 paramcount = listget(ip->extra, d+1);
+            u32 paramciv = listget(ip->extra, d+2);
             bufstrxpush(ip->tostr, "fn(");
-            u32 len = listget(ip->extra, d+1);
-            for (u32 i = 0; i < len; i++) {
-                ip_tostring_rec(ip, s, listget(ip->extra, d+2+i));
-                if (i+1 != len) bufstrxpush(ip->tostr, ", ");
+            for (u32 i = 0; i < paramcount; i++) {
+                if (((paramciv>>i) & 1) == 1) bufstrxpush(ip->tostr, "civ ");
+                ip_tostring_rec(ip, s, listget(ip->extra, d+3+i));
+                if (i+1 != paramcount) bufstrxpush(ip->tostr, ", ");
             }
             bufstrxpush(ip->tostr, ") ");
-            ip_tostring_rec(ip, s, listget(ip->extra, d+0));
+            ip_tostring_rec(ip, s, returntype);
         } break;
 
         case IP_TAG_INT_POS:
@@ -273,10 +282,34 @@ char* ip_tostring(Ip* ip, struct SemaCtx* s, IpIndex ipval) {
     return ip->tostr;
 }
 
-IpIndex ip_type_simple(Ip* ip, TypeSimple kind) {
+void ip_dump(Ip* ip, SemaCtx* s) {
+    for (u32 i = 0; i < listlen(ip->items); i++) {
+        IpItem item = listget(ip->items, i);
+        u32 d = item.data;
+        printf("[%4u] %-12s %30s %10u", i, &iptag_strs[item.tag][7], ip_tostring(ip, s, i), d);
+        switch (item.tag) {
+            case IP_TAG_TYPE_FN: {
+                printf(" ret=%u plen=%u pciv=%u", listget(ip->extra, d+0), listget(ip->extra, d+1), listget(ip->extra, d+2));
+            } break;
+            case IP_TAG_INT_POS:
+            case IP_TAG_INT_NEG: {
+                printf(" ty=%u lo=%u hi=%u", listget(ip->extra, d+0), listget(ip->extra, d+1), listget(ip->extra, d+2));
+            } break;
+            case IP_TAG_FN_DECL: {
+                printf(" ns=%u ty=%u", listget(ip->extra, d+2), listget(ip->extra, d+3));
+            } break;
+        }
+        printf("\n");
+    }
+    for (u32 i = 0; i < listlen(ip->extra); i++) {
+        printf("[%4u] %15u\n", i, listget(ip->extra, i));
+    }
+}
+
+IpIndex ip_type_simple(Ip* ip, TypeSimple tag) {
     return ip_intern(ip, &(IpKey){
         .tag = IP_TAG_TYPE_SIMPLE,
-        .type_simple = kind
+        .type_simple = tag
     });
 }
 
