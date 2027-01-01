@@ -28,6 +28,11 @@ enum {
     REF_NONE = REF_IP_BIT | IP_NONE,
 };
 
+typedef struct ResolveFrame {
+    struct ResolveFrame* prev;
+    u32 decl;
+} ResolveFrame;
+
 typedef struct {
     u32 nameid;
     TokenIndex decl;
@@ -60,6 +65,7 @@ typedef struct {
 typedef struct SemaCtx {
     struct CompileCtx* compilectx;
     bool error;
+    ResolveFrame* resolve_top;
 
     Ip ip;
     DefineList(namespaces, Namespace);

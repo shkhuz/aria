@@ -530,10 +530,7 @@ static NodeIndex parse_vardecl(ParseCtx* p, TokenIndex civ) {
 
     listpush(p->src->nodes, (Node){
         ND_VARDECL,
-        span_from_two(
-            tkspan(p->src, civ ? civ : kw), 
-            ndspan(p->src, init == 0 ? type : init)
-        ),
+        tkspan(p->src, ident),
         listlen(p->src->nextra),
         ident
     });
@@ -598,7 +595,7 @@ static NodeIndex parse_fndecl(ParseCtx* p) {
     NodeIndex body = parse_block(p);
     listpush(p->src->nodes, (Node){
         ND_FNDECL,
-        span_from_two(tkspan(p->src, keyword), prevspan(p)),
+        tkspan(p->src, ident),
         listlen(p->src->nextra),
         ident 
     });

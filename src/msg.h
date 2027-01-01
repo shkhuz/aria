@@ -38,6 +38,7 @@ typedef struct {
     SubMsgThin* addl_thin;
 } Msg;
 
+void msg_init(bool colors);
 Msg _msg_with_span(MsgKind kind, const char* msg, Span span, Srcfile* src);
 Msg msg_with_no_span(MsgKind kind, const char* msg);
 void _msg_addl_fat(Msg* m, const char* msg, Span span, Srcfile* src);

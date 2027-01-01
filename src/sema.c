@@ -61,6 +61,7 @@ SemaCtx semactx_new(CompileCtx* compilectx) {
     SemaCtx s = (SemaCtx){};
     s.compilectx = compilectx;
     s.error = false;
+    s.resolve_top = NULL;
 
     ip_init(&s.compilectx->semaarena, &s.ip);
     listinit(&s.compilectx->semaarena, s.namespaces);
@@ -265,16 +266,48 @@ static IpIndex resolve_decl(SemaCtx* s, Srcfile* src, DeclIndex decl) {
     Decl* d = &listget(s->decls, decl);
     if (d->state == DECL_RESOLVED) return d->ipval;
     if (d->state == DECL_RESOLVING) {
+
+#define RESOLVE_CHAIN_CAP 32
+        u32 chain[RESOLVE_CHAIN_CAP];
+        u32 len = 0;
+        for (const ResolveFrame* f = s->resolve_top; f && len < RESOLVE_CHAIN_CAP; f = f->prev) {
+            chain[len++] = f->decl;
+            if (f->decl == decl) break;
+        }
+
+        const char* str = "circular dependency";
+        if (len > 0 && chain[len-1] != decl) {
+            str = "circular dependency (cycles truncated)";
+        } else if (len > 0) len--;
+
         Msg msg = msg_with_span(
             MSG_ERROR,
-            "circular dependency",
+            str,
+            nd(src, d->node)->span
+        );
+        for (u32 i = len; i --> 0;) {
+            Decl* fd = &listget(s->decls, chain[i]);
+            msg_addl_fat(
+                &msg,
+                "which depends on",
+                nd(src, fd->node)->span
+            );
+        }
+        msg_addl_fat(
+            &msg, 
+            "which completes the cycle back to",
             nd(src, d->node)->span
         );
         msg_emit(s, &msg);
-        return 0;
+        return IP_NONE;
     }
 
     d->state = DECL_RESOLVING;
+    ResolveFrame frame = {
+        .prev = s->resolve_top,
+        .decl = decl
+    };
+    s->resolve_top = &frame;
     NsIndex ns = d->ownerns;
     NodeIndex n = d->node;
     Node* node = nd(src, n);
@@ -318,6 +351,7 @@ static IpIndex resolve_decl(SemaCtx* s, Srcfile* src, DeclIndex decl) {
         } break;
     }
 
+    s->resolve_top = frame.prev;
     d->ipval = ipval;
     d->state = DECL_RESOLVED;
     return ipval;
@@ -338,5 +372,5 @@ void sema(SemaCtx* s) {
         }
     }
 
-    ip_dump(&s->ip, s);
+    // ip_dump(&s->ip, s);
 }

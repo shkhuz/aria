@@ -2,6 +2,36 @@
 #include "core.h"
 #include "compile.h"
 
+#define EC_8BITCOLOR(colorstr, boldstr) \
+    "\x1B[" boldstr ";38;5;" colorstr "m"
+
+#define _green_color EC_8BITCOLOR("3", "0");
+#define _bold_green_color EC_8BITCOLOR("3", "1");
+#define _red_color EC_8BITCOLOR("196", "0");
+#define _bold_red_color EC_8BITCOLOR("196", "1");
+#define _bold_grey_color EC_8BITCOLOR("244", "1");
+#define _bold_cornflower_blue_color EC_8BITCOLOR("69", "1");
+
+static char* error_color = EC_8BITCOLOR("196", "1");
+static char* warning_color = EC_8BITCOLOR("184", "1"); // 208
+static char* note_color = "\x1B[1;96m";
+static char* bold_color = "\x1B[0;1m";
+static char* mainmsg_color = _bold_cornflower_blue_color;
+static char* gutter_color = _bold_grey_color;
+static char* reset_color = "\x1B[0m";
+
+void msg_init(bool colors) {
+    if (!colors) {
+        error_color = "";
+        warning_color = "";
+        note_color = "";
+        bold_color = "";
+        mainmsg_color = "";
+        gutter_color = "";
+        reset_color = "";
+    }
+}
+
 Msg _msg_with_span(MsgKind kind, const char* msg, Span span, Srcfile* src) {
     Msg m;
     m.kind = kind;
@@ -86,16 +116,16 @@ static void print_source_line(
         fprintf(
             stderr,
             "  %s--> %s:%d:%d%s\n",
-            g_bold_grey_color,
+            gutter_color,
             handle->path,
             line,
             col,
-            g_reset_color);
+            reset_color);
     }
 
     int indent = snprintf(NULL, 0, " %d", line);
-    fprintf(stderr, "%*s %s|%s", indent, "", g_bold_grey_color, g_reset_color);
-    fprintf(stderr, "\n%s%*d |%s ", g_bold_grey_color, indent, line, g_reset_color);
+    fprintf(stderr, "%*s %s|%s", indent, "", gutter_color, reset_color);
+    fprintf(stderr, "\n%s%*d |%s ", gutter_color, indent, line, reset_color);
     bool multiline_span = false;
     int disp_chcount = 0;
 
@@ -125,14 +155,14 @@ static void print_source_line(
         fprintf(stderr, "%c", contents[i]);
     }
 
-    fprintf(stderr, "\n%*s %s|%s ", indent, "", g_bold_grey_color, g_reset_color);
+    fprintf(stderr, "\n%*s %s|%s ", indent, "", gutter_color, reset_color);
 
     for (int i = 1; i < disp_col; i++) fprintf(stderr, " ");
     fprintf(stderr, "%s", color);
     for (int i = disp_col; i < disp_col + disp_chcount; i++)
         fprintf(stderr, "^");
     if (multiline_span) fprintf(stderr, " ...");
-    fprintf(stderr, "%s", g_reset_color);
+    fprintf(stderr, "%s", reset_color);
     fprintf(stderr, "\n");
 }
 
@@ -143,25 +173,25 @@ void _msg_emit_no_register(Msg* msg, CompileCtx* compile_ctx) {
     compile_ctx->did_msg = true;
 
     const char* color = "";
-    const char* msg_color = g_bold_cornflower_blue_color;
+    const char* msg_color = mainmsg_color;
     switch (msg->kind) {
         case MSG_ERROR: {
-            color = g_error_color;
-            fprintf(stderr, "%serror%s: %s", color, g_bold_color, msg_color);
+            color = error_color;
+            fprintf(stderr, "%serror%s: %s", color, bold_color, msg_color);
         } break;
 
         case MSG_WARNING: {
-            color = g_warning_color;
-            fprintf(stderr, "%swarning%s: %s", color, g_bold_color, msg_color);
+            color = warning_color;
+            fprintf(stderr, "%swarning%s: %s", color, bold_color, msg_color);
         } break;
 
         case MSG_NOTE: {
-            color = g_note_color;
-            fprintf(stderr, "%snote%s: %s", color, g_bold_color, msg_color);
+            color = note_color;
+            fprintf(stderr, "%snote%s: %s", color, bold_color, msg_color);
         } break;
     }
     fprintf(stderr, "%s", msg->msg);
-    fprintf(stderr, "%s\n", g_reset_color);
+    fprintf(stderr, "%s\n", reset_color);
 
     if (msg->src) {
         print_source_line(msg->span, msg->src, color, true);
@@ -170,23 +200,23 @@ void _msg_emit_no_register(Msg* msg, CompileCtx* compile_ctx) {
     bufloop(msg->addl_fat, i) {
         fprintf(
             stderr,
-            "  %snote:%s %s\n",
-            g_note_color,
-            g_reset_color,
+            "  %snote%s: %s\n",
+            note_color,
+            reset_color,
             msg->addl_fat[i].msg);
         print_source_line(
             msg->addl_fat[i].span,
             msg->addl_fat[i].src,
-            g_note_color,
+            note_color,
             true/*msg->span.span.srcfile != msg->addl_fat[i].span.srcfile*/);
     }
 
     bufloop(msg->addl_thin, i) {
         fprintf(
             stderr,
-            "  %snote:%s %s\n",
-            g_note_color,
-            g_reset_color,
+            "  %snote%s: %s\n",
+            note_color,
+            reset_color,
             msg->addl_thin[i].msg);
     }
 }
