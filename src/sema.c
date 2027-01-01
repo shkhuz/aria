@@ -77,6 +77,33 @@ SemaCtx semactx_new(CompileCtx* compilectx) {
     return s;
 }
 
+static bool parse_intlit(Slice s, u64* outval) {
+    u64 base = 10;
+    usize i = 0;
+    if (s.len >= 2 && s.ptr[0] == '0') {
+        if (s.ptr[1] == 'x' || s.ptr[1] == 'X') { base = 16; i = 2; }
+        else if (s.ptr[1] == 'b' || s.ptr[1] == 'B') { base = 2; i = 2; }
+        else if (s.ptr[1] == 'o' || s.ptr[1] == 'O') { base = 8; i = 2; }
+    }
+
+    u64 val = 0;
+    for (; i < s.len; i++) {
+        char c = s.ptr[i];
+        if (c == '_') continue;
+        u64 digit;
+        if (c >= '0' && c <= '9')      digit = (u64)(c - '0');
+        else if (c >= 'a' && c <= 'f') digit = (u64)(c - 'a' + 10);
+        else if (c >= 'A' && c <= 'F') digit = (u64)(c - 'A' + 10);
+        else assert(0);
+        if (digit >= base) assert(0);
+
+        if (val > (UINT64_MAX-digit)/base) return false;
+        val = val * base + digit;
+    }
+    *outval = val;
+    return true;
+}
+
 // static void push_sym(SemaCtx* s, Sym sym) {
 //     listpush(s->syms, sym);
 // }
@@ -88,7 +115,7 @@ SemaCtx semactx_new(CompileCtx* compilectx) {
 //     return NULL;
 // }
 
-static u32 collect_ns(SemaCtx* s, Srcfile* src, u32 parent, NodeIndex container) {
+static u32 collect(SemaCtx* s, Srcfile* src, u32 parent, NodeIndex container) {
     u32 ns = (u32)listlen(s->namespaces);
     u32 declstart = (u32)listlen(s->decls);
 
@@ -132,10 +159,42 @@ static DeclIndex lookup_decl(SemaCtx* s, NsIndex ns, u32 nameid) {
     return DECL_NONE;
 }
 
+static bool/*success*/ check_if_ident_type_int(SemaCtx* s, Srcfile* src, NsIndex ns, u32 nameid, NodeIndex node, IpIndex* out) {
+    Slice sl = stri_lookup(&s->compilectx->stri, nameid);
+    if (sl.len < 2) return false;
+
+    bool signd = (sl.ptr[0] == 'i');
+    if (!signd && sl.ptr[0] != 'u') return false;
+    if (sl.ptr[1] < '0' || sl.ptr[1] > '9') return false;
+
+    u32 bits = 0;
+    for (u32 i = 1; i < sl.len; i++) {
+        if (sl.ptr[i] < '0' || sl.ptr[i] > '9') return false;
+        u8 d = (u8)(sl.ptr[i] - '0');
+        if (d > 9) return IP_NONE;
+        bits = bits * 10 + d;
+        if (bits > 65535) {
+            Msg msg = msg_with_span(
+                MSG_ERROR,
+                "integer bit-width exceeds maximum of 65535",
+                nd(src, node)->span
+            );
+            msg_emit(s, &msg);
+            return true;
+        }
+    }
+    *out = ip_type_int(&s->ip, signd, bits);
+    return true;
+}
+
+// TODO: maybe change name to sema_ident (returns Ref)?
 static Ref resolve_ident(SemaCtx* s, Srcfile* src, NsIndex ns, u32 nameid, NodeIndex node) {
     // TODO: sym lookup
     DeclIndex decl = lookup_decl(s, ns, nameid);
     if (decl == DECL_NONE) {
+        IpIndex tyint = IP_NONE;
+        bool success = check_if_ident_type_int(s, src, ns, nameid, node, &tyint);
+        if (success) return ref_from_ip(tyint);
         Msg msg = msg_with_span(
             MSG_ERROR,
             "undefined symbol",
@@ -155,6 +214,22 @@ static Ref sema_expr(SemaCtx* s, Srcfile* src, NsIndex ns, bool civ, NodeIndex n
         case ND_SYM: {
             ref = resolve_ident(s, src, ns, tk(src, n->lhs)->extra, node);
         } break;
+
+        case ND_INTLIT: {
+            u64 val;
+            Token* t = tk(src, n->lhs);
+            const char* start = &src->handle.contents[t->span.start];
+            if (parse_intlit((Slice){.ptr = start, .len = t->span.end-t->span.start}, &val)) {
+                ref = ref_from_ip(ip_int(&s->ip, IP_TYPE_CIVINT, false, val));
+            } else {
+                Msg msg = msg_with_span(
+                    MSG_ERROR,
+                    "integer literal exceeds 64-bit maximum",
+                    n->span
+                );
+                msg_emit(s, &msg);
+            }
+        } break;
     }
 
     if (civ && !ref_is_ip(ref)) {
@@ -164,9 +239,8 @@ static Ref sema_expr(SemaCtx* s, Srcfile* src, NsIndex ns, bool civ, NodeIndex n
             nd(src, node)->span
         );
         msg_emit(s, &msg);
-        return IP_NONE;
+        return REF_NONE;
     }
-
     return ref;
 }
 
@@ -178,7 +252,7 @@ static IpIndex resolve_type(SemaCtx* s, Srcfile* src, NsIndex ns, NodeIndex node
     if (ipval != IP_NONE && ip_typeof(&s->ip, ipval) != IP_TYPE_TYPE) {
         Msg msg = msg_with_span(
             MSG_ERROR,
-            format_string("expected type, got value `%s`", ip_tostring(&s->ip, s, ipval)),
+            format_string("expected type, got value of type `%s`", ip_tostring(&s->ip, s, ip_typeof(&s->ip, ipval))),
             nd(src, node)->span
         );
         msg_emit(s, &msg);
@@ -252,7 +326,7 @@ static IpIndex resolve_decl(SemaCtx* s, Srcfile* src, DeclIndex decl) {
 void sema(SemaCtx* s) {
     Srcfile* rootsrc = listget(s->compilectx->srcfiles, 0);
     Node* rootnode = nd(rootsrc, 1);
-    u32 rootns = collect_ns(s, rootsrc, NS_PRELUDE, 1);
+    u32 rootns = collect(s, rootsrc, NS_PRELUDE, 1);
 
     Namespace* ns = &listget(s->namespaces, rootns);
     for (u32 i = 0; i < ns->decllen; i++) {

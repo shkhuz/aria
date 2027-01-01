@@ -157,6 +157,18 @@ bool isdigitwithbase(char digit, int base) {
     return false;
 }
 
+u32 inttostr(bool neg, u64 mag, char* buf, u32 cap) {
+    if (!buf || cap == 0) return 0;
+    if (neg) {
+        buf[0] = '-';
+        buf++;
+        cap--;
+    }
+    int n = snprintf(buf, cap, "%" PRIu64, mag);
+    if (n < 0 || (u32)n > cap) return 0;
+    return (u32)n;
+}
+
 // =============================================================================
 // ARENA
 // =============================================================================

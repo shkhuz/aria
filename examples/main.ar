@@ -1,6 +1,6 @@
 fn outer1() void {}
-fn outer(civ a: outer1) void {
+fn outer(civ a: outer1, a: a) i43434343 {
 
 }
 
-imm a = ds;
+imm a = 212888883399999999999999933;

@@ -22,6 +22,7 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <math.h>
+#include <inttypes.h>
 
 #ifdef __linux__
 #include <linux/limits.h>
@@ -105,6 +106,7 @@ u32 hash_string(const char* str, usize len);
 usize get_memory_usage();
 usize print_memory_size(usize bytes);
 bool isdigitwithbase(char digit, int base);
+u32 inttostr(bool neg, u64 mag, char* buf, u32 cap);
 
 #define MEASURE_TIME(block_name, ...) do { \
     struct timespec _start, _end; \

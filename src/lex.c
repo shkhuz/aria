@@ -140,8 +140,7 @@ void lex(LexCtx* l) {
                         default: break;
                     }
                 }
-                while (isdigitwithbase(*l->current, base) 
-                        || *l->current == '_')
+                while (isdigitwithbase(*l->current, base) || *l->current == '_')
                     l->current++;
                 push_tok(l, TK_INTLIT); 
             } break;
@@ -149,10 +148,8 @@ void lex(LexCtx* l) {
             case '@': {
                 TokenKind kind = TK_NONE;
                 l->current++;
-                if (isalpha(*l->current) || *l->current == '_') 
-                    l->current++;
-                while (isalnum(*l->current) || *l->current == '_') 
-                    l->current++;
+                if (isalpha(*l->current) || *l->current == '_') l->current++;
+                while (isalnum(*l->current) || *l->current == '_') l->current++;
 
                 u32 id = stri_intern(
                     &l->compilectx->stri,
